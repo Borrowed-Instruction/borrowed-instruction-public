@@ -95,7 +95,7 @@ Port 6543 is the pooler's transaction mode, which the API uses. Leave nothing af
 In **Authentication → Users → Add user → Create new user**: an email, and a password from your password manager used for nothing else, with **Auto Confirm User** ticked. Sign-ups stay off. (From step 13, a password needs 12 characters or more.)
 
 ### 8. The outbox runner (once)
-The runner (`GET /api/jobs/run`) logs in as `bi_jobs`, which can only switch to `outbox_runner`, and a scheduler calls it every minute with a secret. The scheduler calls production only, so on a preview you run it by hand. `vercel.json` has no cron, since Vercel Hobby runs one once a day at most: the every-minute scheduler is still to be set up, and until it is, nothing calls the runner.
+The runner (`GET /api/jobs/run`) logs in as `bi_jobs`, which can only switch to `outbox_runner`, and a scheduler calls it every minute with a secret. The scheduler calls production only, so on a preview you run it by hand. `vercel.json` has no cron, since Vercel Hobby runs one once a day at most: a Cloudflare Worker (`scheduler/worker.js`) calls production every minute ("Production", step P9b); until that's set up, nothing calls the runner.
 
 1. **Give `bi_jobs` its password.** Make a new one in your password manager, 32 or more letters and digits. In psql, as in step 3, at the `postgres=>` prompt:
    ```
@@ -507,8 +507,22 @@ Step 3 for `bi_app` and step 8.1 and 8.2 for `bi_jobs`, against production: two 
 
 **Check:**
 - **Deployments** shows production Ready on `borrowedinstruction.com`, and the domains page says each is configured.
-- **Logs**, filtered to `/api/jobs/run`: once the scheduler is set up (not yet written), a call each minute, answering `200`. No line says `The API can't start`.
+- **Logs**, filtered to `/api/jobs/run`: once the scheduler is set up (step P9b), a call each minute, answering `200`. No line says `The API can't start`.
 - Signed in to Vercel, `https://borrowedinstruction.com/api/health` answers `{"status":"ok"}`, and `https://www.borrowedinstruction.com` lands on `https://borrowedinstruction.com`.
+
+### P9b. The scheduler (once)
+A Cloudflare Worker calls the runner every minute (free plan: up to 5 cron triggers an account).
+
+1. **Cloudflare → Workers & Pages → Create →** start from the Hello World template, name it `bi-production-scheduler`, **Deploy**. Then **Edit code**, replace everything with `scheduler/worker.js`, and **Deploy**.
+2. **The Worker → Settings → Variables and Secrets → Add,** type **Secret**:
+   - `CRON_SECRET`: the same value as production's in Vercel (P9)
+   - `VERCEL_BYPASS`, only while production is behind Vercel's login: in Vercel, **BI's project → Settings → Deployment Protection → Protection Bypass for Automation**, make one and copy it
+3. **Settings → Domains & Routes:** disable the `workers.dev` address and the preview addresses. The Worker needs none.
+4. **Settings → Triggers → Cron Triggers:** add `* * * * *`. It can take 15 minutes to start.
+
+**Check:** the Worker's cron events show a success each minute, and Vercel's logs a `200` for `/api/jobs/run`. A failure says which status came back: `401` is a wrong `CRON_SECRET`, `302` a wrong or missing `VERCEL_BYPASS`.
+
+**When BI goes public,** delete `VERCEL_BYPASS` here and in Vercel. A change to `scheduler/worker.js` is pasted in again by hand.
 
 ### P10. Limits on what one visitor can send (once)
 1. **Vercel → BI's project → Firewall → Configure → New rule,** one for each, matched on the request path, rate-limited per IP address in a 60-second window, answering `429`:
