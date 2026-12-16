@@ -95,7 +95,7 @@ Port 6543 is the pooler's transaction mode, which the API uses. Leave nothing af
 In **Authentication → Users → Add user → Create new user**: an email, and a password from your password manager used for nothing else, with **Auto Confirm User** ticked. Sign-ups stay off. (From step 13, a password needs 12 characters or more.)
 
 ### 8. The outbox runner (once)
-The runner (`GET /api/jobs/run`) logs in as `bi_jobs`, which can only switch to `outbox_runner`, and Vercel Cron calls it every minute with a secret. Vercel Cron calls production only, so on a preview you run it by hand.
+The runner (`GET /api/jobs/run`) logs in as `bi_jobs`, which can only switch to `outbox_runner`, and a scheduler calls it every minute with a secret. The scheduler calls production only, so on a preview you run it by hand. `vercel.json` has no cron, since Vercel Hobby runs one once a day at most: the every-minute scheduler is still to be set up, and until it is, nothing calls the runner.
 
 1. **Give `bi_jobs` its password.** Make a new one in your password manager, 32 or more letters and digits. In psql, as in step 3, at the `postgres=>` prompt:
    ```
@@ -507,7 +507,7 @@ Step 3 for `bi_app` and step 8.1 and 8.2 for `bi_jobs`, against production: two 
 
 **Check:**
 - **Deployments** shows production Ready on `borrowedinstruction.com`, and the domains page says each is configured.
-- **Logs**, filtered to `/api/jobs/run`: a call each minute, answering `200`. No line says `The API can't start`.
+- **Logs**, filtered to `/api/jobs/run`: once the scheduler is set up (not yet written), a call each minute, answering `200`. No line says `The API can't start`.
 - Signed in to Vercel, `https://borrowedinstruction.com/api/health` answers `{"status":"ok"}`, and `https://www.borrowedinstruction.com` lands on `https://borrowedinstruction.com`.
 
 ### P10. Limits on what one visitor can send (once)

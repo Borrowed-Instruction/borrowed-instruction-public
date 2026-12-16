@@ -1,4 +1,4 @@
-// The outbox runner's way in: the schedule caller and Vercel Cron's secret, the run route's work,
+// The outbox runner's way in: the schedule caller and the scheduler's secret, the run route's work,
 // and /api/health watching the queue. The database's side is in tests/db/runner.test.ts.
 import { describe, expect, it } from 'vitest'
 import { buildApp, type Services } from '../../src/server/app.js'
@@ -68,7 +68,7 @@ function appFor(services: Partial<Services>) {
 const job = (id: number, tags: string[]): Job => ({ job_id: String(id), kind: 'delete_cached', payload: { tags } })
 
 describe('the schedule caller', () => {
-  it('opens the run route to Vercel Cron\'s secret alone', async () => {
+  it('opens the run route to the scheduler\'s secret alone', async () => {
     const { runner } = fakeRunner([])
     const app = appFor({ runner, cronSecret: secret, deleteCached: async () => {} })
     expect((await app.request('/api/jobs/run')).status).toBe(401)

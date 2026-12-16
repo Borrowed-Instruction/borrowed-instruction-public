@@ -16,6 +16,10 @@ type VercelConfig = {
 const config = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')) as VercelConfig
 
 describe('vercel.json', () => {
+  it('has no cron: Vercel Hobby refuses one more often than daily, so the runner is called from outside', () => {
+    expect(config).not.toHaveProperty('crons')
+  })
+
   it('runs the API in London, next to the database', () => {
     expect(config.regions).toEqual(['lhr1'])
   })

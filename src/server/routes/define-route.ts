@@ -14,7 +14,7 @@ export type Method = (typeof methods)[number]
  * Who may call a route:
  * - visitor: anyone. The route never sees who is asking.
  * - curator: someone signed in, whose session the API has just checked with Supabase Auth.
- * - schedule: Vercel Cron, with the runner's secret. Always a GET, since that's what Vercel Cron
+ * - schedule: the scheduler, with the runner's secret. Always a GET, since that's what it
  *   sends: the only GETs that change things. A test keeps the list.
  * - moderator, admin: refused for now. There are no moderators in v1.
  */

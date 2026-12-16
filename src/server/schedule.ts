@@ -1,4 +1,4 @@
-// Whether a request comes from Vercel Cron: it sends `Authorization: Bearer <CRON_SECRET>`. Both
+// Whether a request comes from the scheduler: it sends `Authorization: Bearer <CRON_SECRET>`. Both
 // sides are hashed first, so the comparison takes the same time whatever was sent, and gives away
 // neither the secret nor its length.
 import { createHash, timingSafeEqual } from 'node:crypto'

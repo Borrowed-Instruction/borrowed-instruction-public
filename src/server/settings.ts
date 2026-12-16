@@ -77,8 +77,8 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: z.string().regex(/^sb_secret_[A-Za-z0-9_-]{16,200}$/).optional(),
   // bi_app's address, with its password: set by hand in Vercel, marked sensitive.
   DATABASE_URL: databaseUrl.optional(),
-  // The outbox runner: both, or neither. bi_jobs' address, with its password, and the secret Vercel
-  // Cron sends with every call to the runner. Both marked sensitive in Vercel.
+  // The outbox runner: both, or neither. bi_jobs' address, with its password, and the secret the
+  // scheduler sends with every call to the runner. Both marked sensitive in Vercel.
   JOBS_DATABASE_URL: loginUrl('bi_jobs').optional(),
   CRON_SECRET: z.string().regex(/^[A-Za-z0-9_-]{32,256}$/).optional(),
   // Cloudflare R2, where pictures' files live: all seven, or none. The account's id, a token
@@ -142,7 +142,7 @@ export type SupabaseSettings = {
 export type RunnerSettings = {
   /** bi_jobs' address. */
   readonly databaseUrl: string
-  /** What Vercel Cron sends, as `Authorization: Bearer <secret>`. */
+  /** What the scheduler sends, as `Authorization: Bearer <secret>`. */
   readonly cronSecret: string
 }
 

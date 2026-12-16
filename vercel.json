@@ -9,12 +9,6 @@
       "maxDuration": 90
     }
   },
-  "crons": [
-    {
-      "path": "/api/jobs/run",
-      "schedule": "* * * * *"
-    }
-  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
