@@ -3,7 +3,7 @@
 // 1. gets a request id, and the API's security headers on its answer, whatever the answer is
 // 2. a write (POST, PUT, PATCH, DELETE) must come from BI's own address, and be JSON (cross-site.ts)
 // 3. the route's caller is checked. A 'curator' route runs the session step (auth/session.ts) and
-//    needs a live session; a 'schedule' route needs Vercel Cron's secret (schedule.ts); moderator
+//    needs a live session; a 'schedule' route needs the scheduler's secret (schedule.ts); moderator
 //    and admin routes are refused (there are no moderators in v1)
 // 4. the path's params and the input are checked against the route's schemas
 // 5. the route answers JSON. Anything not in the table answers "not found".
@@ -39,7 +39,7 @@ type Env = { Variables: { requestId: string; setCookies: string[]; cacheFor: Cac
 export type Services = {
   readonly auth: AuthService | null
   readonly db: Database | null
-  /** The outbox runner's connection and Vercel Cron's secret: both, or neither. */
+  /** The outbox runner's connection and the scheduler's secret: both, or neither. */
   readonly runner?: RunnerDatabase | null
   readonly cronSecret?: string | null
   /** Deletes cached answers from Vercel's CDN, by tag. Only schedule routes get it. */
@@ -140,7 +140,7 @@ async function answer(route: Route, c: Context<Env>, settings: Settings, service
   if (route.caller === 'moderator' || route.caller === 'admin') {
     throw new ApiError(401, 'Sign in first.')
   }
-  // A schedule route opens to Vercel Cron's secret alone.
+  // A schedule route opens to the scheduler's secret alone.
   let runner: RunnerDatabase | null = null
   if (route.caller === 'schedule') {
     const secret = services.cronSecret ?? null
