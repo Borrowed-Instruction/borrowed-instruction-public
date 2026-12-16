@@ -1,0 +1,29 @@
+{
+  /* The project list for `tsc -b`. Its own compiler options are for Vercel: its Node builder type-checks
+     api/index.ts with this file, not with tsconfig.server.json, and fills in looser defaults where this
+     file is silent. Keep them the same as tsconfig.server.json's; tests/config/vercel-type-check.test.ts
+     runs that check. */
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "module": "nodenext",
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.server.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.scripts.json" }
+  ]
+}

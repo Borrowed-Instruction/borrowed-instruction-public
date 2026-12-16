@@ -1,0 +1,30 @@
+/* The one round control in BI, as the prototype draws it. */
+.info {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  border: var(--bi-border);
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  font-family: var(--bi-font-serif);
+  font-style: italic;
+  font-size: var(--bi-size-info);
+  line-height: 1;
+  transition:
+    background var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease,
+    border-color var(--bi-dur-state) ease;
+}
+
+.info:hover {
+  border-color: var(--bi-ink);
+}
+
+.open {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+  border-color: var(--bi-ink);
+}

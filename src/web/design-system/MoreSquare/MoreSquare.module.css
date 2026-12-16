@@ -1,0 +1,29 @@
+.more {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  border: var(--bi-border);
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  text-transform: uppercase;
+  transition:
+    background var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease,
+    border-color var(--bi-dur-state) ease;
+}
+
+.more:hover:not(:disabled) {
+  border-color: var(--bi-ink);
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+}
+
+.more:disabled {
+  cursor: default;
+}

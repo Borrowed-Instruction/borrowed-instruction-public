@@ -1,0 +1,15 @@
+.thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  display: block;
+  transition: opacity var(--bi-dur-state) ease;
+}
+
+.open {
+  cursor: zoom-in;
+}
+
+.open:hover {
+  opacity: var(--bi-hover-dim);
+}

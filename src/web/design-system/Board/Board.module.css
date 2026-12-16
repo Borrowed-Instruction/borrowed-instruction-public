@@ -1,0 +1,5 @@
+.board {
+  position: relative;
+  min-height: 300px;
+  height: var(--board-h);
+}

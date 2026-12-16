@@ -1,0 +1,34 @@
+.tile {
+  flex: 0 0 clamp(160px, 22%, 240px);
+  align-self: stretch;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--bi-space-4);
+  border: var(--bi-border-ink);
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  transition: var(--bi-transition-state);
+}
+
+.tile:hover {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+}
+
+.more {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-size: var(--bi-size-prose);
+  line-height: 1;
+}
+
+.count {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+}

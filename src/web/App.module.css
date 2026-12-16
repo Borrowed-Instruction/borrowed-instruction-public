@@ -1,0 +1,18 @@
+.app {
+  position: absolute;
+  inset: 0;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  letter-spacing: var(--bi-track-sans);
+  overflow: hidden;
+}
+
+/* A plain line while Home loads, or when BI can't be reached: until Justin's designs. */
+.status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

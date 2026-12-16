@@ -1,0 +1,97 @@
+.tag {
+  font-family: var(--bi-font-sans);
+  border: 1px solid var(--bi-ink);
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  padding: var(--bi-space-3) var(--bi-space-7);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-tight);
+  letter-spacing: var(--bi-track-sans);
+  text-align: left;
+  max-width: 100%;
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  transition: var(--bi-transition-state);
+}
+
+.tag:hover:not(:disabled) {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+}
+
+.current {
+  border-color: var(--bi-line);
+  color: var(--bi-ink-faint);
+  cursor: default;
+}
+
+.waiting {
+  border-style: dashed;
+  border-color: var(--bi-line-dashed);
+  color: var(--bi-ink-faint);
+  cursor: not-allowed;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Edit labels: the label and its × share one frame. */
+.box {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--bi-ink);
+}
+
+.boxCurrent {
+  border-color: var(--bi-line);
+}
+
+.boxDashed {
+  border-style: dashed;
+  border-color: var(--bi-line-dashed);
+}
+
+.inBox {
+  border: none;
+}
+
+.remove {
+  flex: 0 0 auto;
+  width: 24px;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--bi-ink);
+  border-radius: var(--bi-radius);
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--bi-transition-state);
+}
+
+.removeCurrent {
+  border-left-color: var(--bi-line);
+}
+
+.remove:hover,
+.removing {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+}
+
+.review {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--bi-space-6);
+  border-left: 1px dashed var(--bi-line-dashed);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-faint);
+  white-space: nowrap;
+}

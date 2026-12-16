@@ -1,0 +1,11 @@
+.link {
+  font: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--bi-ink);
+  text-decoration: underline;
+  text-align: left;
+  cursor: pointer;
+}

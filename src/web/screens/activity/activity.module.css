@@ -1,0 +1,39 @@
+/* Activity's panel and history page, as in the prototype's CuratorPanel and ActivityPage. */
+.intro {
+  margin: 0 0 var(--bi-space-4);
+  max-width: 40em;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+}
+
+.nothing {
+  margin: var(--bi-space-8) 0 0;
+  font-family: var(--bi-font-serif);
+  font-size: var(--bi-size-queue-title);
+  letter-spacing: var(--bi-track-serif);
+  line-height: var(--bi-leading-tight);
+  color: var(--bi-ink-mid);
+}
+
+.viewAll {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--bi-space-title-gap);
+}
+
+/* The history page: a white page over everything but the panels, like All articles. */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 84;
+  background: var(--bi-paper);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.pageBody {
+  padding: 0 var(--bi-margin-page) var(--bi-space-field-end);
+}

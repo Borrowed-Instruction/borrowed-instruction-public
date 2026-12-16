@@ -1,0 +1,711 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc"
+  ],
+  "ignorePatterns": [
+    "design/**",
+    "dist/**"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
+    "react/no-danger": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/web/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "Browser code never imports the API's framework."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "The browser never talks to Cloudflare R2's API."
+              },
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/server",
+                  "**/server/**",
+                  "src/server",
+                  "src/server/**"
+                ],
+                "message": "Browser code never imports from src/server. Put shared schemas and types in src/shared."
+              },
+              {
+                "group": [
+                  "hono/*"
+                ],
+                "message": "Browser code never imports the API's framework."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**"
+                ],
+                "message": "The browser never talks to Supabase. Sign-in runs in the API."
+              },
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/server/**",
+        "api/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "name": "pg",
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "Only src/server/storage/r2.ts talks to Cloudflare R2. Use the Storage it makes."
+              },
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/web",
+                  "**/web/**",
+                  "src/web",
+                  "src/web/**"
+                ],
+                "message": "Server code never imports browser code."
+              },
+              {
+                "group": [
+                  "hono/*"
+                ],
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "group": [
+                  "pg/*",
+                  "pg-*"
+                ],
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**"
+                ],
+                "message": "Only src/server/auth/supabase-auth.ts talks to Supabase Auth. Routes use the session step's signIn controls."
+              },
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/server/app.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "pg",
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "Only src/server/storage/r2.ts talks to Cloudflare R2. Use the Storage it makes."
+              },
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/web",
+                  "**/web/**",
+                  "src/web",
+                  "src/web/**"
+                ],
+                "message": "Server code never imports browser code."
+              },
+              {
+                "group": [
+                  "pg/*",
+                  "pg-*"
+                ],
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**"
+                ],
+                "message": "Only src/server/auth/supabase-auth.ts talks to Supabase Auth. Routes use the session step's signIn controls."
+              },
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/server/db/database.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "Only src/server/storage/r2.ts talks to Cloudflare R2. Use the Storage it makes."
+              },
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/web",
+                  "**/web/**",
+                  "src/web",
+                  "src/web/**"
+                ],
+                "message": "Server code never imports browser code."
+              },
+              {
+                "group": [
+                  "hono/*"
+                ],
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**"
+                ],
+                "message": "Only src/server/auth/supabase-auth.ts talks to Supabase Auth. Routes use the session step's signIn controls."
+              },
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/server/auth/supabase-auth.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "name": "pg",
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "Only src/server/storage/r2.ts talks to Cloudflare R2. Use the Storage it makes."
+              },
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/web",
+                  "**/web/**",
+                  "src/web",
+                  "src/web/**"
+                ],
+                "message": "Server code never imports browser code."
+              },
+              {
+                "group": [
+                  "hono/*"
+                ],
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "group": [
+                  "pg/*",
+                  "pg-*"
+                ],
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/server/storage/r2.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "name": "pg",
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/web",
+                  "**/web/**",
+                  "src/web",
+                  "src/web/**"
+                ],
+                "message": "Server code never imports browser code."
+              },
+              {
+                "group": [
+                  "hono/*"
+                ],
+                "message": "Only src/server/app.ts builds the Hono app. Make routes with defineRoute and list them in src/server/routes/index.ts."
+              },
+              {
+                "group": [
+                  "pg/*",
+                  "pg-*"
+                ],
+                "message": "Only src/server/db/database.ts talks to the database. Run queries through its wrapper: asAnonCached, asAnonAction or asUser."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**"
+                ],
+                "message": "Only src/server/auth/supabase-auth.ts talks to Supabase Auth. Routes use the session step's signIn controls."
+              },
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "tests/**",
+        "*.ts",
+        "src/shared/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "sharp",
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "sharp/*",
+                  "sharp/**"
+                ],
+                "message": "Pictures are read only in the processor (processor/), a separate Vercel project with no secrets. The API hands it signed links."
+              },
+              {
+                "group": [
+                  "**/processor/**",
+                  "!**/processor/src/contract.js"
+                ],
+                "message": "BI's code may import only processor/src/contract.ts from the processor: the shapes the two share."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "processor/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "pg",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "@vercel/functions",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "zod",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "react",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "react-dom",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "../../*",
+                  "../../**"
+                ],
+                "message": "The processor is its own project: it never imports BI's code, and BI's code never imports it except processor/src/contract.ts."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**",
+                  "hono/*",
+                  "pg/*",
+                  "pg-*"
+                ],
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "processor/src/**",
+        "processor/api/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "hono",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "pg",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "aws4fetch",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "@vercel/functions",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "zod",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "react",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "react-dom",
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links: no database, Auth, R2 client or API framework."
+              },
+              {
+                "name": "child_process",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:child_process",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "fs",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:fs",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "fs/promises",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "net",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:net",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "http",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:http",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "https",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:https",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "http2",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:http2",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "dns",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:dns",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "tls",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:tls",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "dgram",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:dgram",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "cluster",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:cluster",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "worker_threads",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:worker_threads",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "vm",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:vm",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "module",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:module",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "inspector",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              },
+              {
+                "name": "node:inspector",
+                "message": "The processor's code reads and writes only through R2's signed links: no files, processes or other connections."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "../../*",
+                  "../../**"
+                ],
+                "message": "The processor is its own project: it never imports BI's code, and BI's code never imports it except processor/src/contract.ts."
+              },
+              {
+                "group": [
+                  "@supabase/*",
+                  "@supabase/**",
+                  "hono/*",
+                  "pg/*",
+                  "pg-*"
+                ],
+                "message": "The processor holds no secrets and talks to nothing but R2's signed links."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

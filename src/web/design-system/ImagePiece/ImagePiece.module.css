@@ -1,0 +1,27 @@
+.piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  display: block;
+  text-align: left;
+  cursor: pointer;
+  width: var(--w);
+  transform: translate(var(--x), var(--y));
+  transition: var(--bi-transition-rearrange);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: var(--h);
+  object-fit: cover;
+  background: var(--bi-grey-plate);
+  transition:
+    height var(--bi-dur-rearrange) var(--bi-ease-matter),
+    opacity var(--bi-dur-indicator) ease;
+}
+
+.piece:hover .image {
+  opacity: var(--bi-hover-dim);
+}

@@ -1,0 +1,72 @@
+.p,
+.quote p {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-weight: var(--bi-weight-regular);
+  color: var(--bi-ink);
+}
+
+.p {
+  font-size: var(--bi-size-prose);
+  line-height: var(--bi-leading-prose);
+  margin: 0 auto var(--bi-space-article-para);
+  max-width: 34em;
+  text-wrap: pretty;
+}
+
+.quote {
+  margin: var(--bi-space-article-quote) auto;
+  max-width: 22em;
+  text-align: center;
+}
+
+.quote p {
+  font-size: var(--bi-size-quote);
+  line-height: var(--bi-leading-quote);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.figure {
+  margin: var(--bi-space-article-figure) auto;
+}
+
+.single {
+  max-width: 52em;
+}
+
+.double {
+  max-width: 60em;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bi-grid-gutter);
+  align-items: start;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.plate {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  background: var(--bi-grey-plate);
+}
+
+.tall {
+  aspect-ratio: 4 / 5;
+}
+
+.caption {
+  font-family: var(--bi-font-sans);
+  letter-spacing: var(--bi-track-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-loose);
+  color: var(--bi-ink-mid);
+  margin: var(--bi-space-6) 0 0;
+}

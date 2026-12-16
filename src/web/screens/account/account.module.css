@@ -1,0 +1,72 @@
+/* The words around a panel's forms, as in the prototype's LoginPanel. */
+.intro {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-body);
+  color: var(--bi-ink-mid);
+  margin: 0 0 var(--bi-space-13);
+  max-width: 32em;
+}
+
+.error {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-body);
+  color: var(--bi-ink);
+  margin: var(--bi-space-panel-error) 0 0;
+}
+
+.done {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-body);
+  color: var(--bi-ink-mid);
+  margin: var(--bi-space-panel-error) 0 0;
+}
+
+.foot {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-loose);
+  color: var(--bi-ink-mid);
+  margin: var(--bi-space-10) 0 0;
+}
+
+/* A word action at the right of a field's label. */
+.action {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-micro);
+  color: var(--bi-ink);
+}
+
+/* The account panel's parts: the username, the password, signing out. */
+.section + .section {
+  border-top: var(--bi-border);
+  margin-top: var(--bi-space-13);
+  padding-top: var(--bi-space-13);
+}
+
+.actions {
+  display: flex;
+  gap: var(--bi-space-6);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* The dock's ≡ menu, opening upwards. */
+.menuHolder {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--bi-space-4));
+  width: max-content;
+}

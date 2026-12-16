@@ -1,0 +1,93 @@
+# Taking things down: the operators' runbook
+
+There are no moderators in v1 (decided 2026-11-09). Sahor and Justin act as the operators: when something must come down, one of you runs a function in the `ops` schema from Supabase's SQL editor. Each function writes the log (who, what, why), queues the follow-up work, and records the change, all at once.
+
+## The rules
+- **Only these functions.** Never edit a table by hand in the dashboard: that skips the log, the follow-up work and the record of changes, and a hidden picture's files would stay public.
+- **Your own name and a reason, every time.** The name is `sahor` or `justin` (the `operators` setting). The reason goes in the log for good.
+- **Child-safety material: quarantine at once, and don't look at it.** See "Child safety" below.
+- **Practise on staging** (`bi-staging`). Production gets its database at the alpha.
+
+## Where
+Supabase's dashboard → the project → **SQL Editor** → a new query. Type one line and press **Run**. Each function answers in a sentence, or refuses with a plain message and changes nothing.
+
+## Finding what to act on
+Open flags, oldest first (a flag names a picture, `image`, or a label on a picture, `image_label`):
+```sql
+select id, target_type, target_id, reason, created_at from public.reports where status = 'open' order by created_at;
+```
+Open requests for a label to come off:
+```sql
+select id, image_label_id, reason, created_at from public.label_removal_requests where status = 'open' order by created_at;
+```
+A picture, and the labels and readings on it:
+```sql
+select id, status, legal_hold, author_deleted_at, title, uploaded_by from public.images where id = 12;
+select il.id, l.text, il.status, il.added_by from public.image_labels il join public.labels l on l.id = il.label_id where il.image_id = 12;
+select id, text, status, author_id from public.readings where image_id = 12;
+```
+Uploads that were refused because they matched a blocked file (`evidence_key` is set when the file was kept in the evidence bucket, under `tmp/` and that key):
+```sql
+select e.created_at, e.user_id, e.ip, b.reason, e.evidence_key from public.upload_events e left join public.blocked_hashes b on b.id = e.blocked_hash_id where e.outcome = 'blocked' order by e.created_at desc limit 50;
+```
+Pictures their uploader deleted that a legal hold or an open flag keeps, hidden. The clean-up erases each once nothing keeps it: lift the hold, or close the flags on it and its labels. Only a legal hold, quarantine or an open flag keeps one: hiding, restricting or removing it doesn't. So if you need to keep it (as evidence, say), set a legal hold or quarantine it before you close its last flag, or the clean-up erases it, with its files, within a minute.
+```sql
+select id, status, legal_hold, author_deleted_at from public.images where author_deleted_at is not null order by author_deleted_at;
+```
+What's been done lately:
+```sql
+select created_at, operator, action, target_type, target_id, reason from public.moderation_log order by id desc limit 50;
+```
+
+## The functions
+Replace the numbers, the reason and the name. `category` is one of `copyright`, `intimate_image`, `child_safety`, `privacy`, `defamation`, `other_illegal` or `other`.
+
+| To | Run |
+|---|---|
+| Hide a picture (reversible) | `select ops.hide_picture(12, 'reason', 'sahor');` |
+| Restrict a picture: hide it and block its file from being uploaded again (copyright: restrict, don't remove, so a counter-notice can restore it) | `select ops.restrict_picture(12, 'copyright', 'reason', 'sahor');` |
+| Remove a picture for good: its files are deleted and its file blocked. Refused under a legal hold | `select ops.remove_picture(12, 'other_illegal', 'reason', 'sahor');` |
+| Quarantine a picture: hidden everywhere, held, files kept as evidence | `select ops.quarantine_picture(12, 'reason', 'sahor');` |
+| Restore a hidden, restricted or quarantined picture, lifting its blocked hashes. Never a picture that was removed, or one its uploader deleted | `select ops.restore_picture(12, 'reason', 'sahor');` |
+| Set a legal hold: nothing on the picture can be removed or deleted | `select ops.set_legal_hold(12, true, 'reason', 'sahor');` |
+| Lift a legal hold: what authors deleted meanwhile is then erased | `select ops.set_legal_hold(12, false, 'reason', 'sahor');` |
+| Hide or restore a label everywhere | `select ops.hide_label(5, 'reason', 'sahor');` / `select ops.restore_label(5, 'reason', 'sahor');` |
+| Hide or restore one label on one picture | `select ops.hide_label_on_picture(40, 'reason', 'sahor');` / `select ops.restore_label_on_picture(40, 'reason', 'sahor');` |
+| Hide or restore a reading | `select ops.hide_reading(7, 'reason', 'sahor');` / `select ops.restore_reading(7, 'reason', 'sahor');` |
+| Lift one blocked hash | `select ops.lift_blocked_hash(3, 'reason', 'sahor');` |
+| Close a flag (`dismissed` or `actioned`) | `select ops.close_flag(9, 'dismissed', 'reason', 'sahor');` |
+| Close a removal request (`declined` or `done`) | `select ops.close_removal_request(4, 'done', 'reason', 'sahor');` |
+| Change how many different people must give a label before its field opens (3 since 2026-12-13; never shown to anyone). Lowering it opens at once every waiting field that now has enough, and clears the cached label lists, Home and searches; raising it closes no open field. A field also needs 3 pictures carrying its label | `select ops.set_field_threshold(3, 'reason', 'sahor');` |
+| Clear chosen cached pages at once, first in line (an emergency) | `select ops.delete_cached(array['image:12', 'home'], 'reason', 'sahor');` |
+| After editing an article in the dashboard: clear the article lists, Home, and that article (cached for an hour otherwise) | `select ops.delete_cached(array['articles', 'article:3'], 'edited an article', 'sahor');` |
+
+**Which tags the cached pages carry** (the read routes, `src/server/routes/library.ts`): `image:<id>` on an opened picture, and on an article or list that names it; `label:<id>` on a search and an opened picture showing that label; `home` on Home, the label list and a search that found nothing or a waiting label; `articles` on Home and the articles; `article:<id>` on one article; `field` on every search; `labels` on the label list. Taking something out of view clears its tags by itself. Everyday changes, such as a new label or reading, show once the cached page runs out: a minute for a picture or a search, five for Home and the label list, an hour for articles.
+
+## Child safety
+- **A blocked upload that matches a child-safety hash is itself a report to deal with.** The upload is refused, its file is kept in the evidence bucket, and the query above lists it with who sent it and from where. Don't open the file. Report it as legal advice directs.
+- **Quarantine at once:** `select ops.quarantine_picture(12, 'child-safety report', 'sahor');`. It hides the picture everywhere, sets a legal hold, blocks its file, and moves its files to the evidence store.
+- **Don't open the picture or its files.**
+- **Never remove it:** removal deletes evidence. The database refuses it under the hold anyway.
+- **If you removed a picture and then learn it's child-safety material,** quarantine it at once: that cancels deleting its files, if the runner hasn't done it yet.
+- **Report it** as legal advice directs (NCMEC in the US, the NCA in the UK), and tell Cloudflare. The full steps are in the product plan (safeguard 21).
+
+## What happens next, and what doesn't yet
+- **At once:** the change is visible in the app. Visitors no longer see a hidden picture, label or reading.
+- **Within a minute, once the runner runs on that deployment (on staging's previews, by hand; on production, from the alpha):**
+  - cached pages that showed it are deleted within a minute
+  - readings deleted by their authors are erased once Undo has run out
+- **Within a minute too, where Cloudflare R2 is set up (staging's previews, by hand; production, from the alpha):** a hidden picture's web sizes leave the public bucket, a removed picture's files are deleted, a quarantined picture's files move to the evidence bucket, and a restored picture's come back. Each change is also copied to the record bucket.
+- **Then Cloudflare's own copies are cleared,** in the same run, once for all of that run's jobs: every web size of the picture, at the image address (`img-staging.borrowedinstruction.com` on staging), however it was asked for. Its address then answers "not found". A restored picture's are cleared too, so a cached "not found" doesn't linger. A job is finished only once Cloudflare has taken the clearing.
+  - If Cloudflare refuses (its limit is 5 clearings a minute, after a burst of 25, for the whole account, staging and production together), that run's file jobs fail and are tried again a few minutes later; the files have already left the public bucket by then.
+  - **Not cleared:** a copy already in a visitor's own browser, which keeps a web size for up to a year. Nobody else can reach it.
+- **The queue serves takedowns first:** taking something out of view goes ahead of routine work.
+- **If a job keeps failing,** it's marked `failed` after eight attempts, and `/api/health` answers "degraded" until one of you deals with it. To see them:
+```sql
+select id, kind, attempts, last_error, created_at from public.outbox where status = 'failed' order by id;
+```
+Fix the cause (the error says what went wrong), then try it again, or cancel it if it's no longer needed:
+
+| To | Run |
+|---|---|
+| Try a failed job again | `select ops.retry_job(31, 'reason', 'sahor');` |
+| Cancel a waiting or failed job | `select ops.cancel_job(31, 'reason', 'sahor');` |

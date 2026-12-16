@@ -1,0 +1,17 @@
+.close {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-close);
+  line-height: 1;
+  padding: 0;
+  margin: 0;
+  color: var(--bi-ink-mid);
+  background: none;
+  border: none;
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  transition: color var(--bi-dur-state) ease;
+}
+
+.close:hover {
+  color: var(--bi-ink);
+}

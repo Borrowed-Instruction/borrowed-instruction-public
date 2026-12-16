@@ -1,0 +1,89 @@
+/* The words around the upload panel's form, as in the prototype's SubmitPanel. */
+.intro {
+  margin: 0 0 var(--bi-space-13);
+  max-width: 32em;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+}
+
+.checking,
+.failed,
+.hint {
+  margin: calc(-1 * var(--bi-space-6)) 0 var(--bi-space-11);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+}
+
+.failed {
+  color: var(--bi-ink);
+}
+
+.hint {
+  margin: var(--bi-space-6) 0 0;
+}
+
+.optional {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-faint);
+}
+
+.count {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--bi-ink-mid);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bi-space-4);
+  margin-bottom: var(--bi-space-7);
+}
+
+/* The label box, its suggestions beneath, and the square + beside it. */
+.labelRow {
+  position: relative;
+  display: flex;
+  gap: var(--bi-space-5);
+}
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + var(--bi-space-4));
+  left: 0;
+  right: calc(var(--bi-size-label-add) + var(--bi-space-5));
+  z-index: 3;
+}
+
+.addLabel {
+  flex: 0 0 var(--bi-size-label-add);
+  width: var(--bi-size-label-add);
+  padding: 0;
+  font-size: var(--bi-size-menu);
+  text-transform: none;
+}
+
+.problem,
+.status {
+  margin: var(--bi-space-panel-error) 0 0;
+  min-height: calc(var(--bi-size-body) * var(--bi-leading-body));
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+}
+
+.problem {
+  color: var(--bi-ink);
+}

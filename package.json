@@ -1,0 +1,47 @@
+{
+  "name": "borrowed-instruction",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:local": "node scripts/dev-local.ts",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "lint": "oxlint",
+    "test": "vitest run --project unit",
+    "check:build": "vitest run --project build",
+    "preview": "vite preview",
+    "test:db": "vitest run --project db",
+    "typecheck:processor": "tsc -p processor",
+    "test:processor": "vitest run --project processor",
+    "timings:processor": "vitest run --project timings --silent=false",
+    "audit:packages": "node scripts/audit-run.ts",
+    "placeholder:files": "node processor/scripts/placeholder-web-sizes.ts && node scripts/placeholder-web-upload.ts"
+  },
+  "dependencies": {
+    "@supabase/auth-js": "^2.118.0",
+    "@vercel/functions": "^3.10.6",
+    "aws4fetch": "1.0.20",
+    "hono": "^4.13.16",
+    "parse5": "^8.1.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "oxlint": "^1.88.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
+  }
+}

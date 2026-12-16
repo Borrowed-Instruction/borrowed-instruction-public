@@ -1,0 +1,24 @@
+.icon {
+  font-family: var(--bi-font-sans);
+  width: 32px;
+  height: 32px;
+  font-size: var(--bi-size-body);
+  line-height: 1;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  border: var(--bi-border);
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  transition:
+    border-color var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease;
+}
+
+.icon:hover:not(:disabled) {
+  border-color: var(--bi-ink);
+}
+
+.icon:disabled {
+  color: var(--bi-ink-faint);
+  cursor: not-allowed;
+}

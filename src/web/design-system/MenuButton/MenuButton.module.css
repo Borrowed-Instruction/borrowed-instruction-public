@@ -1,0 +1,50 @@
+.menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bi-space-4);
+  padding: 0;
+  font-family: var(--bi-font-sans);
+  letter-spacing: var(--bi-track-sans);
+  line-height: 1;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  border: var(--bi-border);
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  transition:
+    background var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease,
+    border-color var(--bi-dur-state) ease;
+}
+
+.md {
+  min-width: 32px;
+  height: 32px;
+  font-size: var(--bi-size-menu);
+}
+
+.sm {
+  min-width: 24px;
+  height: 24px;
+  font-size: var(--bi-size-body);
+}
+
+.counted {
+  padding: 0 var(--bi-space-7);
+}
+
+.menu:hover {
+  border-color: var(--bi-ink);
+}
+
+.open {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+  border-color: var(--bi-ink);
+}
+
+.count {
+  font-size: var(--bi-size-micro);
+  font-variant-numeric: tabular-nums;
+}

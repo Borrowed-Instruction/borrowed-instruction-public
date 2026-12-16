@@ -1,0 +1,52 @@
+/* Not positioned: the tip sits above the whole row of actions it's in, flush with its right edge. */
+.wrap {
+  display: inline-flex;
+}
+
+.save {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  text-transform: uppercase;
+  line-height: var(--bi-leading-micro);
+  padding: var(--bi-space-3) var(--bi-space-7);
+  border-radius: var(--bi-radius);
+  border: var(--bi-border);
+  cursor: pointer;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  transition:
+    background var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease,
+    border-color var(--bi-dur-state) ease;
+}
+
+.save:hover {
+  border-color: var(--bi-ink);
+}
+
+.saved {
+  border-color: var(--bi-ink);
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+}
+
+.tip {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--bi-space-3));
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-list);
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+  padding: var(--bi-space-card-line) var(--bi-space-5);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.save:hover + .tip {
+  display: block;
+}

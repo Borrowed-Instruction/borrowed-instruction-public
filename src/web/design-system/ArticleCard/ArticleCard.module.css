@@ -1,0 +1,60 @@
+.card {
+  margin-bottom: var(--bi-space-16);
+  cursor: default;
+}
+
+.open {
+  cursor: pointer;
+}
+
+.plate {
+  background: var(--bi-grey-plate);
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+
+.plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity var(--bi-dur-state) ease;
+}
+
+.open:hover .plate img {
+  opacity: var(--bi-hover-dim);
+}
+
+.category,
+.subtitle,
+.date {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+}
+
+.category {
+  margin: var(--bi-space-7) 0 var(--bi-space-card-line);
+}
+
+.title {
+  margin: 0 0 var(--bi-space-2);
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-weight: var(--bi-weight-regular);
+  font-size: var(--bi-size-prose);
+  line-height: var(--bi-leading-prose);
+  color: var(--bi-ink);
+}
+
+.subtitle {
+  margin: 0 0 var(--bi-space-card-line);
+  line-height: var(--bi-leading-loose);
+}
+
+.date {
+  margin: 0;
+  color: var(--bi-ink-faint);
+}

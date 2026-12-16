@@ -1,0 +1,21 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--bi-space-13);
+  padding: var(--bi-space-header-top) var(--bi-margin-page) var(--bi-space-12);
+  background: var(--bi-paper);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--bi-font-sans);
+  font-weight: var(--bi-weight-medium);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-display);
+  color: var(--bi-ink);
+  font-size: clamp(var(--bi-size-display-sm), 5vw, var(--bi-size-display));
+}

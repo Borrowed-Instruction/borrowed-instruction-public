@@ -1,0 +1,41 @@
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.page {
+  padding: var(--top-pad) var(--bi-margin-page) var(--bi-space-field-end);
+  display: grid;
+  grid-template-columns: minmax(120px, 170px) minmax(0, 1fr);
+  column-gap: var(--bi-grid-gutter);
+  /* The open-fields list lines up with the first dictionary line: their first baselines meet (Justin, 2026-11-02). */
+  align-items: baseline;
+}
+
+.main {
+  min-width: 0;
+}
+
+.hint {
+  position: fixed;
+  right: var(--bi-margin-page);
+  bottom: var(--bi-hint-bottom);
+  z-index: 22;
+  font-family: var(--bi-font-sans);
+  /* No letter-spacing of its own: like the prototype's, it inherits the page's, set at 16px. */
+  font-size: var(--bi-size-micro);
+  color: var(--bi-ink-faint);
+  text-align: right;
+  margin: 0;
+  line-height: var(--bi-leading-list);
+}
+
+/* The labels to choose from when initials match several sentences. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bi-space-6);
+  margin-top: var(--bi-space-10);
+}

@@ -1,0 +1,70 @@
+.line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--bi-space-10);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-list);
+  color: var(--bi-ink);
+  animation: feedback-in var(--bi-dur-fade) ease both;
+}
+
+.shine {
+  color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    var(--bi-ink) 0%,
+    var(--bi-ink) 40%,
+    var(--bi-grey-disabled) 50%,
+    var(--bi-ink) 60%,
+    var(--bi-ink) 100%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  animation: shine 1.4s ease-in-out infinite;
+}
+
+.action {
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--bi-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .shine {
+    animation: none;
+  }
+
+  .shine {
+    color: var(--bi-ink);
+    background: none;
+  }
+}

@@ -1,0 +1,49 @@
+.notice {
+  display: flex;
+  gap: var(--bi-space-control-x);
+  margin: 0 0 var(--bi-space-12);
+  padding: var(--bi-space-control-x);
+  border: var(--bi-border-ink);
+  background: var(--bi-paper);
+}
+
+.thumb {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--bi-size-duplicate-thumb);
+  height: var(--bi-size-duplicate-thumb);
+  object-fit: cover;
+  background: var(--bi-grey-plate-alt);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.lead,
+.detail {
+  margin: 0;
+  font-family: var(--bi-font-sans);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-body);
+}
+
+.lead {
+  font-size: var(--bi-size-body);
+  color: var(--bi-ink);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin-top: var(--bi-space-2);
+  font-size: var(--bi-size-micro);
+  color: var(--bi-ink-mid);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bi-space-4);
+  margin-top: var(--bi-space-7);
+}

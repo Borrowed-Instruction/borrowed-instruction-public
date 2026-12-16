@@ -1,0 +1,31 @@
+.field {
+  margin-bottom: var(--bi-space-10);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 var(--bi-space-3);
+}
+
+.label {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  color: var(--bi-ink-mid);
+  line-height: var(--bi-leading-micro);
+  letter-spacing: var(--bi-track-sans);
+}
+
+.note {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+  line-height: var(--bi-leading-loose);
+  margin: var(--bi-space-4) 0 0;
+}
+
+.problem {
+  color: var(--bi-ink);
+}

@@ -1,0 +1,1 @@
+Code both src/web and src/server use: input schemas, types, the label normaliser and the one function that builds image addresses. Nothing secret and nothing server-only. It may import processor/src/contract.ts, the shapes the API and the processor share.

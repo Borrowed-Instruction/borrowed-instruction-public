@@ -1,0 +1,63 @@
+.holder {
+  margin-bottom: var(--bi-space-12);
+}
+
+.zone {
+  padding: var(--bi-space-15) var(--bi-space-12);
+  border: var(--bi-border-dashed);
+  background: transparent;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--bi-dur-state) ease,
+    background var(--bi-dur-state) ease;
+}
+
+.zone:focus-visible {
+  outline: var(--bi-focus-ring);
+  outline-offset: var(--bi-focus-offset);
+}
+
+.over {
+  border: var(--bi-border-ink);
+  border-style: dashed;
+  background: var(--bi-grey-wash);
+}
+
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: var(--bi-size-drop-preview);
+  margin: 0 auto var(--bi-space-7);
+}
+
+.lead {
+  margin: 0 0 var(--bi-space-2);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-tight);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink);
+}
+
+.small {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-tight);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.input {
+  display: none;
+}
+
+.problem {
+  margin: var(--bi-space-5) 0 0;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink);
+}

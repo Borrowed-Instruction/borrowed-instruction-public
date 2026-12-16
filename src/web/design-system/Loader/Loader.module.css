@@ -1,0 +1,67 @@
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--bi-paper);
+  overflow: hidden;
+}
+
+.box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 40px;
+  width: 0;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+}
+
+.row {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--bi-space-6);
+}
+
+.slot {
+  width: 48px;
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slot img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.word {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-weight: var(--bi-weight-regular);
+  font-size: var(--bi-size-loader);
+  line-height: 1;
+  color: var(--bi-ink);
+  white-space: nowrap;
+  position: absolute;
+  top: 50%;
+  margin-top: calc(var(--bi-size-loader) / -2);
+  will-change: transform;
+}
+
+.first {
+  right: calc(50% + var(--bi-space-4));
+}
+
+.second {
+  left: calc(50% + var(--bi-space-4));
+}

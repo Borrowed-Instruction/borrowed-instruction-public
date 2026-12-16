@@ -1,0 +1,19 @@
+.dock {
+  position: absolute;
+  left: var(--bi-margin-page);
+  bottom: var(--bi-dock-bottom);
+  z-index: 22;
+  display: flex;
+  gap: var(--bi-space-6);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.right {
+  position: absolute;
+  right: var(--bi-margin-page);
+  bottom: var(--bi-dock-bottom);
+  z-index: 22;
+  display: flex;
+  gap: var(--bi-space-4);
+}

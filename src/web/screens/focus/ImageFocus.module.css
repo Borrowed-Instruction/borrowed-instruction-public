@@ -1,0 +1,266 @@
+.focus {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+}
+
+.raised {
+  z-index: 95;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--bi-scrim);
+  opacity: var(--bi-focus-scrim-opacity);
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  cursor: zoom-out;
+}
+
+.stage {
+  position: relative;
+  margin: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bi-grid-gutter);
+  padding: var(--bi-space-focus-top) var(--bi-margin-page) var(--bi-space-focus-end);
+  max-width: 100%;
+  cursor: auto;
+}
+
+/* Each rail is as tall as the picture once it has loaded, and scrolls inside that height. */
+.rail {
+  height: var(--rail-h, auto);
+  max-height: var(--rail-h, none);
+  display: flex;
+  flex-direction: column;
+}
+
+.labels {
+  width: 170px;
+  flex: 0 0 170px;
+}
+
+.readings {
+  width: 300px;
+  flex: 0 0 300px;
+}
+
+.railHead {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  color: var(--bi-ink-mid);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-micro);
+  margin: 0 0 var(--bi-space-4);
+  flex: 0 0 auto;
+}
+
+.railScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.labelList {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bi-space-4);
+  padding-bottom: var(--bi-space-8);
+}
+
+.thread {
+  padding-right: var(--bi-space-8);
+  padding-bottom: var(--bi-space-8);
+}
+
+.railFoot {
+  flex: 0 0 auto;
+}
+
+.note {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  color: var(--bi-ink-mid);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  margin: 0;
+}
+
+.center {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+}
+
+.image {
+  display: block;
+  max-height: 70vh;
+  max-width: min(52vw, 760px, calc(100vw - 620px));
+  object-fit: contain;
+  background: var(--bi-grey-plate);
+  cursor: zoom-out;
+}
+
+.captionRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--bi-space-10);
+  margin-top: var(--bi-space-caption);
+}
+
+/* Positioned, so Save's tip sits above this whole row of actions. */
+.actions {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  gap: var(--bi-space-3);
+}
+
+/* A plain line while a picture loads, or when it can't be shown. */
+.status {
+  margin: auto;
+}
+
+/* Signed in (pull request 21) ------------------------------------------------------------------ */
+
+.labelItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bi-space-4);
+  max-width: 100%;
+  align-self: stretch;
+}
+
+.labelItem > :first-child {
+  align-self: flex-start;
+}
+
+/* The feedback line, above the control that caused it. */
+.feedback {
+  margin-bottom: var(--bi-space-6);
+}
+
+.labelRow {
+  position: relative;
+  display: flex;
+  gap: var(--bi-space-3);
+}
+
+/* Suggestions open upwards, above "add a label", clear of +. */
+.suggestions {
+  position: absolute;
+  bottom: calc(100% + var(--bi-space-2));
+  left: 0;
+  right: 31px;
+  z-index: 3;
+}
+
+.labelInput {
+  flex: 1;
+  min-width: 0;
+  padding: var(--bi-space-3) var(--bi-space-5);
+  border: var(--bi-border);
+  background: transparent;
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  outline: none;
+  border-radius: var(--bi-radius);
+}
+
+.labelInput:focus {
+  border-color: var(--bi-ink);
+}
+
+.labelAdd {
+  flex: 0 0 auto;
+  width: 26px;
+  border: 1px solid var(--bi-ink);
+  background: transparent;
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--bi-radius);
+  transition: var(--bi-transition-state);
+}
+
+.labelAdd:hover:not(:disabled) {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+}
+
+.labelAdd:disabled {
+  border-color: var(--bi-line);
+  color: var(--bi-ink-faint);
+  cursor: default;
+}
+
+.labelHint {
+  margin-top: var(--bi-space-4);
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--bi-space-3));
+  width: max-content;
+  min-width: 80px;
+  z-index: 2;
+}
+
+/* Under the caption: a feedback line, Flag's reason box, or Delete's warning. */
+.under {
+  margin-top: var(--bi-space-8);
+}
+
+.flag {
+  max-width: 420px;
+}
+
+.warning {
+  max-width: 420px;
+  border: 1px solid var(--bi-ink);
+  padding: var(--bi-space-8);
+}
+
+.warningText {
+  margin: 0 0 var(--bi-space-8);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-tight);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink);
+}
+
+.warningButtons {
+  display: flex;
+  gap: var(--bi-space-4);
+}
+
+.threadLine {
+  padding: var(--bi-space-8) 0;
+}

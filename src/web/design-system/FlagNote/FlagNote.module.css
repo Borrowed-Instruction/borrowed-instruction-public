@@ -1,0 +1,34 @@
+.note {
+  position: relative;
+  border: var(--bi-border);
+  background: var(--bi-paper);
+  transition: border-color var(--bi-dur-state) ease;
+}
+
+.focus {
+  border-color: var(--bi-ink);
+}
+
+.text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  /* Room at the foot for Send. */
+  padding: var(--bi-space-6) var(--bi-space-8) 38px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--bi-ink);
+  border-radius: var(--bi-radius);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-tight);
+  letter-spacing: var(--bi-track-sans);
+}
+
+.send {
+  position: absolute;
+  right: var(--bi-space-4);
+  bottom: var(--bi-space-4);
+}

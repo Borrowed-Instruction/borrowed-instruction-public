@@ -1,0 +1,13 @@
+.masthead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  pointer-events: none;
+  padding: var(--bi-space-4) var(--bi-margin-page) var(--bi-space-10);
+}
+
+.mark {
+  pointer-events: auto;
+}

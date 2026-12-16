@@ -1,0 +1,87 @@
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: var(--bi-paper);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Exit stays at the top right while the article scrolls beneath it. */
+.exitBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--bi-margin-page);
+  pointer-events: none;
+}
+
+.exit {
+  padding-top: var(--bi-space-header-top);
+  pointer-events: auto;
+}
+
+.article {
+  padding: var(--bi-space-article-top) var(--bi-margin-page) var(--bi-space-article-end);
+}
+
+.lead {
+  margin: 0 0 var(--bi-space-article-lead);
+}
+
+.leadImage {
+  display: block;
+  width: 100%;
+  max-height: 82vh;
+  object-fit: contain;
+  background: var(--bi-paper);
+}
+
+.leadPlate {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 82vh;
+  background: var(--bi-grey-plate);
+}
+
+.more {
+  padding: var(--bi-space-article-end) 0 var(--bi-space-20);
+  border-top: var(--bi-border);
+  margin: 0 var(--bi-margin-page);
+}
+
+.moreHead {
+  font-family: var(--bi-font-sans);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink);
+  font-weight: var(--bi-weight-medium);
+  font-size: var(--bi-size-display-sm);
+  line-height: var(--bi-leading-display);
+  margin: 0 0 var(--bi-space-14);
+}
+
+.row {
+  display: flex;
+  gap: var(--bi-grid-gutter);
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0 calc(-1 * var(--bi-margin-page));
+  padding: 0 var(--bi-margin-page) var(--bi-space-8);
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.slot {
+  flex: 0 0 clamp(240px, 30%, 380px);
+}
+
+.row .moreTile {
+  flex: 0 0 clamp(160px, 18%, 220px);
+}

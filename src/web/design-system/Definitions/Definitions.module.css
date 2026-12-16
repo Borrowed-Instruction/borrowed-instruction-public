@@ -1,0 +1,80 @@
+.definitions {
+  margin-bottom: var(--bi-space-16);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bi-space-1);
+  max-width: 64em;
+}
+
+/* A row's own letter-spacing is the page's, as in the prototype: only the term and "or" set the serif's. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bi-space-8);
+  row-gap: var(--bi-space-1);
+  margin: 0;
+  padding: var(--bi-space-card-line) 0;
+  text-decoration: none;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.link {
+  cursor: pointer;
+}
+
+.term,
+.orWord {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-size: var(--bi-size-prose);
+  line-height: var(--bi-leading-wordmark);
+  color: var(--bi-ink);
+}
+
+.note,
+.text {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-body);
+}
+
+.note {
+  color: var(--bi-ink-mid);
+}
+
+.pos {
+  font-family: var(--bi-font-serif);
+  font-style: italic;
+  font-size: var(--bi-size-body);
+  color: var(--bi-ink-mid);
+}
+
+.text {
+  color: var(--bi-ink);
+  text-wrap: pretty;
+}
+
+.link:hover .term,
+.link:hover .text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--bi-space-10);
+  margin-top: var(--bi-space-or);
+}
+
+.rule {
+  flex: 1;
+  height: 0;
+  border-top: var(--bi-border-ink);
+}

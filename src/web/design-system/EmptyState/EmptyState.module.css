@@ -1,0 +1,10 @@
+.empty {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-loose);
+  color: var(--bi-ink-mid);
+  margin: 0;
+  max-width: 360px;
+  text-wrap: pretty;
+}

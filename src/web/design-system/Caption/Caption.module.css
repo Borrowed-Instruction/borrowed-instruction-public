@@ -1,0 +1,19 @@
+.caption {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+  min-width: 0;
+}
+
+.ink {
+  color: var(--bi-ink);
+}
+
+.link {
+  color: var(--bi-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}

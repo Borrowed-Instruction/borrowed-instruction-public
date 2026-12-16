@@ -1,0 +1,44 @@
+.control {
+  position: relative;
+  display: flex;
+  gap: 0;
+}
+
+.control .rearrange {
+  border-right: none;
+}
+
+.mode {
+  min-width: 88px;
+}
+
+.menu {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: var(--bi-space-4);
+  background: var(--bi-paper);
+  border: var(--bi-border-ink);
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  z-index: 5;
+}
+
+.item {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  text-transform: uppercase;
+  text-align: left;
+  padding: var(--bi-space-5) var(--bi-space-8);
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  border: none;
+  border-bottom: var(--bi-border);
+  cursor: pointer;
+}
+
+.current {
+  color: var(--bi-ink-faint);
+}

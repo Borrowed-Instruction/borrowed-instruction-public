@@ -1,0 +1,48 @@
+.control {
+  height: 32px;
+  padding: 0 var(--bi-space-control-x);
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  line-height: 1;
+  text-transform: uppercase;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  border: var(--bi-border);
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  transition:
+    background var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease,
+    border-color var(--bi-dur-state) ease;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--bi-ink);
+}
+
+.active {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+  border-color: var(--bi-ink);
+}
+
+.control:disabled {
+  color: var(--bi-ink-faint);
+  cursor: not-allowed;
+}
+
+/* The icon form: a 32px square holding a 20px drawing, as in the prototype. */
+.square {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}

@@ -1,0 +1,102 @@
+.reading {
+  padding: var(--bi-space-reading) 0;
+  border-bottom: var(--bi-border);
+}
+
+.row {
+  display: flex;
+  gap: var(--bi-space-reading);
+  align-items: flex-start;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta {
+  margin: 0 0 var(--bi-space-card-line);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+}
+
+.ink {
+  color: var(--bi-ink);
+}
+
+.body {
+  margin: 0;
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-size: var(--bi-size-queue-title);
+  line-height: var(--bi-leading-prose);
+  color: var(--bi-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--bi-space-3);
+}
+
+.like {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-micro);
+  padding: var(--bi-space-card-line) var(--bi-space-5);
+  border: var(--bi-border);
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--bi-dur-state) ease,
+    color var(--bi-dur-state) ease,
+    border-color var(--bi-dur-state) ease;
+}
+
+.like:hover {
+  border-color: var(--bi-ink);
+}
+
+.liked {
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+  border-color: var(--bi-ink);
+}
+
+/* The count, with no button: on your own reading, or on a picture you added. */
+.likes {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-micro);
+  color: var(--bi-ink-mid);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--bi-space-3));
+  width: max-content;
+  min-width: 70px;
+  z-index: 3;
+}
+
+.notice {
+  margin-top: var(--bi-space-8);
+}

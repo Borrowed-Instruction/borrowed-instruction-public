@@ -1,0 +1,245 @@
+/* Borrowed Instruction design tokens, copied verbatim from design/prototype/project/tokens/.
+   Every colour, type and spacing value lives here. Imported once, in src/web/main.tsx. */
+
+/* ── colors.css ── */
+:root{
+/* base ink + paper */
+--bi-paper:#fff;
+--bi-ink:#000;
+--bi-ink-mid:#8e8e8e;
+--bi-ink-faint:#bdbdbd;
+/* base greys */
+--bi-line:#e2e2e2;
+--bi-line-dashed:#cfcfcf;
+--bi-grey-disabled:#d6d6d6;
+--bi-grey-plate:#f2f2f2;
+--bi-grey-plate-alt:#f0f0f0;
+--bi-grey-wash:#fafafa;
+/* accent — the only chromatic colour in the system */
+--bi-accent:#ff0000;
+--bi-accent-blue:#0000ff;
+--bi-accent-green:#00b140;
+/* scrims */
+--bi-scrim:#fff;
+--bi-scrim-opacity:.6; /* @kind other */
+--bi-fade-top:linear-gradient(to bottom,#fff 72%,rgba(255,255,255,0)); /* @kind other */
+--bi-fade-bottom:linear-gradient(to top,#fff 46%,rgba(255,255,255,0)); /* @kind other */
+}
+
+/* ── typography.css ── */
+:root{
+/* two families only: a serif for voice, a grotesque for machinery.
+   Both are system faces in the source prototype — no webfonts are shipped.
+   No fallback faces (Sahor, 2026-11-01): where a family isn't installed, the browser uses its default font. */
+--bi-font-serif:'Times New Roman';
+--bi-font-sans:'Helvetica Neue';
+
+/* tracking is part of the identity — never 0 */
+--bi-track-serif:-0.03em; /* @kind other */
+--bi-track-sans:-0.04em; /* @kind other */
+
+/* size scale, lifted verbatim from the prototype */
+--bi-size-title:60px;      /* wordmark / theme input */
+--bi-size-title-sm:40px;   /* wordmark under 700px */
+--bi-size-display:37px;    /* watermark, Acknowledgment heading */
+--bi-size-display-sm:26px;
+--bi-size-prose:23px;      /* manifesto, panel headings, empty state */
+--bi-size-prose-sm:18px;
+--bi-size-queue-title:16px;
+--bi-size-body:14px;       /* buttons, inputs, panel body */
+--bi-size-micro:10px;      /* captions, labels, chips, hints */
+
+--bi-leading-title:1; /* @kind other */
+--bi-leading-display:1.04; /* @kind other */
+--bi-leading-prose:1.14; /* @kind other */
+--bi-leading-body:1.35; /* @kind other */
+--bi-leading-tight:1.25; /* @kind other */
+--bi-leading-micro:1.2; /* @kind other */
+
+--bi-weight-regular:400; /* @kind other */
+/* 500 is used by the Acknowledgment heading only */
+--bi-weight-medium:500; /* @kind other */
+}
+
+/* ── spacing.css ── */
+:root{
+/* the prototype's real numbers, not a 4px grid */
+--bi-space-1:2px;
+--bi-space-2:3px;
+--bi-space-3:5px;
+--bi-space-4:6px;
+--bi-space-5:7px;
+--bi-space-6:8px;
+--bi-space-7:9px;
+--bi-space-8:10px;
+--bi-space-9:11px;
+--bi-space-10:14px;
+--bi-space-11:16px;
+--bi-space-12:18px;
+--bi-space-13:20px;
+--bi-space-14:24px;
+--bi-space-15:26px;
+--bi-space-16:30px;
+
+/* page margin: 30px desktop, 16px under 700px */
+--bi-margin-page:30px;
+--bi-margin-page-sm:16px;
+
+/* the image grid */
+--bi-grid-gutter:30px;
+--bi-grid-caption-h:34px;
+/* zoom ladders — wide 16/12/9/6/4 · mid 12/9/7/5/4 · narrow 8/6/4/3 */
+--bi-grid-cols-wide:12; /* @kind other */
+--bi-grid-cols-mid:9; /* @kind other */
+--bi-grid-cols-narrow:6; /* @kind other */
+
+/* fixed furniture */
+--bi-dock-bottom:26px;
+--bi-dock-bottom-sm:14px;
+--bi-panel-width:400px;
+--bi-footfade-h:110px;
+}
+
+/* ── borders.css ── */
+:root{
+/* one hairline, one dashed, no shadows anywhere, no radii anywhere */
+--bi-border:1px solid #e2e2e2; /* @kind other */
+--bi-border-ink:1px solid #000; /* @kind other */
+--bi-border-dashed:1px dashed #cfcfcf; /* @kind other */
+--bi-radius:0px;
+--bi-shadow:none;
+--bi-focus-ring:1px solid #000; /* @kind other */
+--bi-focus-offset:4px; /* @kind spacing */
+}
+
+/* ── motion.css ── */
+:root{
+/* two curves: a soft overshoot for matter, a plain ease for state */
+--bi-ease-matter:cubic-bezier(.22,.85,.28,1); /* @kind other */
+--bi-ease-panel:cubic-bezier(.3,.9,.3,1); /* @kind other */
+--bi-ease-close:cubic-bezier(.4,0,.25,1); /* @kind other */
+
+/* hover / press colour swaps */
+--bi-dur-state:.16s; /* @kind other */
+--bi-dur-fade:.3s; /* @kind other */
+--bi-dur-scrim:.4s; /* @kind other */
+--bi-dur-panel:.32s; /* @kind other */
+/* image zoom-open */
+--bi-dur-pop:.5s; /* @kind other */
+--bi-dur-rearrange:.55s; /* @kind other */
+/* a newly approved image */
+--bi-dur-appear:.7s; /* @kind other */
+
+--bi-transition-state:background .16s ease,color .16s ease; /* @kind other */
+--bi-transition-rearrange:transform .55s cubic-bezier(.22,.85,.28,1),width .55s cubic-bezier(.22,.85,.28,1),opacity .3s ease; /* @kind other */
+}
+
+/* ── semantic.css ── */
+:root{
+/* text */
+--text-body:var(--bi-ink);
+--text-secondary:var(--bi-ink-mid);
+--text-placeholder:var(--bi-ink-faint);
+--text-disabled:var(--bi-ink-faint);
+--text-inverse:var(--bi-paper);
+--text-voice:var(--bi-ink);           /* serif prose + wordmark */
+--text-accent:var(--bi-accent);       /* the moving watermark only */
+
+/* surfaces */
+--surface-page:var(--bi-paper);
+--surface-panel:var(--bi-paper);
+--surface-card:var(--bi-paper);
+--surface-plate:var(--bi-grey-plate);  /* image placeholder while loading */
+--surface-wash:var(--bi-grey-wash);    /* a locked "Unknown" field */
+
+/* lines */
+--border-default:var(--bi-border); /* @kind other */
+--border-strong:var(--bi-border-ink); /* @kind other */
+--border-drop:var(--bi-border-dashed); /* @kind other */
+
+/* controls */
+--control-fill:var(--bi-ink);
+--control-fill-hover:var(--bi-ink-mid);
+--control-fill-disabled:var(--bi-grey-disabled);
+--control-ink:var(--bi-paper);
+--control-ghost-fill:var(--bi-paper);
+--control-ghost-ink:var(--bi-ink);
+
+/* type roles */
+--type-wordmark:400 60px/1 var(--bi-font-serif); /* @kind font */
+--type-prose:400 23px/1.14 var(--bi-font-serif); /* @kind font */
+--type-heading:500 37px/1.04 var(--bi-font-sans); /* @kind font */
+--type-body:400 14px/1.25 var(--bi-font-sans); /* @kind font */
+--type-micro:400 10px/1.2 var(--bi-font-sans); /* @kind font */
+}
+
+/* ── added for the port ──
+   Values the prototype's screens use (ui_kits/borrowed-instruction and components/) that its token files don't name. */
+:root{
+--bi-size-loader:30px;          /* the opening's two words */
+--bi-size-menu:16px;            /* the ≡ in a full-size menu button, the + beside a label field */
+--bi-size-close:20px;           /* the bare × that closes a box */
+--bi-size-info:17px;            /* the italic i on a picture in Reading Mode */
+--bi-size-page-title-min:44px;  /* a page title, as it shrinks with the window */
+--bi-size-page-title-max:84px;
+--bi-size-quote:44px;           /* a pull quote in an article */
+--bi-size-chip-remove:12px;     /* the × that takes a staged label off */
+--bi-size-drop-preview:140px;   /* the tallest a chosen picture shows in the drop zone */
+--bi-size-duplicate-thumb:56px; /* the picture already in the library, in the duplicate notice */
+--bi-size-label-add:38px;       /* the square + beside the label field */
+--bi-size-review-thumb:64px;    /* a picture in the Activity panel */
+--bi-size-activity-thumb:36px;  /* a picture in the history page's table */
+
+--bi-leading-wordmark:1.2;      /* @kind other */
+--bi-leading-snug:1.1;          /* @kind other */
+--bi-leading-loose:1.4;         /* @kind other */
+--bi-leading-page-title:1.02;   /* @kind other */
+--bi-leading-quote:1.12;        /* @kind other */
+--bi-leading-list:1.3;          /* @kind other */ /* the label index beside a search */
+--bi-leading-panel-title:1.08;  /* @kind other */ /* a side panel's heading */
+
+--bi-space-card-line:4px;       /* between an article card's lines */
+--bi-space-reading:13px;        /* around a reading, and between it and Like */
+--bi-space-caption:12px;        /* between an opened picture and its caption */
+--bi-space-focus-top:40px;      /* above an opened picture */
+--bi-space-focus-end:90px;      /* below an opened picture */
+--bi-space-title-gap:22px;      /* between the lines of a page title */
+--bi-space-title-end:48px;      /* below a page title */
+--bi-space-article-top:88px;    /* above an article, clear of Exit */
+--bi-space-article-lead:72px;   /* below an article's lead picture */
+--bi-space-article-figure:56px; /* around a picture in an article */
+--bi-space-article-quote:64px;  /* around a pull quote */
+--bi-space-article-end:40px;    /* below an article, and above Keep reading */
+--bi-space-article-para:1.1em;  /* between an article's paragraphs */
+--bi-space-control-x:12px;      /* inside a word control, left and right */
+--bi-space-box-close:48px;      /* room for the × at the right of a box's text */
+--bi-space-box-close-sm:40px;
+--bi-space-index-gap:12px;      /* label index: letter to labels */
+--bi-space-header-top:22px;     /* index page header */
+--bi-space-guide-end:22px;      /* below an open guidelines section */
+--bi-space-or:22px;              /* above the "or" between a search's dictionary lines and its field */
+--bi-space-index-end:80px;      /* below an index page's grid */
+--bi-space-footer-row:28px;
+--bi-space-17:36px;
+--bi-space-18:60px;
+--bi-space-19:96px;             /* between home sections */
+--bi-space-20:120px;            /* above the footer */
+--bi-space-field-end:140px;     /* below a field, clear of the dock */
+--bi-space-panel-error:12px;    /* above the error line in a panel's form */
+--bi-z-panel:100;               /* @kind other */ /* a side panel: above an opened picture and Reading Mode, below the opening */
+--bi-hint-bottom:70px;          /* the "Scroll to move" hint, above the dock */
+
+/* prose rhythm, in ems of the prose size */
+--bi-space-prose:1em;
+--bi-space-prose-head-top:1.4em;
+--bi-space-prose-head-bottom:.5em;
+--bi-space-prose-rule:1.6em;
+
+--bi-hover-dim:.82;             /* @kind other */
+--bi-focus-scrim-opacity:.86;   /* @kind other */ /* the white veil behind an opened picture */
+--bi-dur-indicator:.2s;         /* @kind other */
+--bi-dur-word:.24s;             /* @kind other */
+--bi-dur-reveal:.9s;            /* @kind other */
+--bi-ease-reveal:cubic-bezier(.2,.7,.2,1); /* @kind other */
+--bi-reveal-rise:34px;
+}

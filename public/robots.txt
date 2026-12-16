@@ -1,0 +1,4 @@
+# Borrowed Instruction is invite-only for now, and kept out of search engines: every answer also
+# says X-Robots-Tag: noindex. Both come off at public launch.
+User-agent: *
+Disallow: /

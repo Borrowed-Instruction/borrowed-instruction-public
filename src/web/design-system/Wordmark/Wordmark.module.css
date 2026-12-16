@@ -1,0 +1,47 @@
+.wordmark,
+.field {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-size: var(--bi-size-title);
+  font-weight: var(--bi-weight-regular);
+  line-height: var(--bi-leading-wordmark);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--bi-ink);
+}
+
+.wordmark {
+  margin: 0;
+  position: relative;
+}
+
+.stem,
+.homeLink {
+  position: relative;
+  z-index: 1;
+  cursor: default;
+}
+
+.homeLink {
+  cursor: pointer;
+}
+
+.sizer {
+  visibility: hidden;
+}
+
+.field {
+  text-indent: var(--indent);
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  cursor: text;
+}

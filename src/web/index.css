@@ -1,0 +1,73 @@
+/* Global styles, from the shell of design/prototype/project/ui_kits/borrowed-instruction/index.html. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bi-paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+#root {
+  position: fixed;
+  inset: 0;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--bi-ink-faint);
+}
+
+a {
+  color: var(--bi-ink);
+  text-decoration: underline;
+}
+
+a:hover {
+  color: var(--bi-ink-mid);
+}
+
+:focus-visible {
+  outline: var(--bi-focus-ring);
+  outline-offset: var(--bi-focus-offset);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bi-line-dashed) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bi-line-dashed);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--bi-ink-mid);
+}
+
+/* Scroll reveal (useReveal): waiting elements sit lower and transparent, then rise into place. */
+[data-rv] {
+  transition:
+    opacity var(--bi-dur-reveal) var(--bi-ease-reveal),
+    transform var(--bi-dur-reveal) var(--bi-ease-reveal) !important;
+}
+
+[data-rv='0'] {
+  opacity: 0;
+  transform: translateY(var(--bi-reveal-rise));
+}

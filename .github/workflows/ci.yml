@@ -1,0 +1,176 @@
+# The checks every pull request must pass before it's merged. Each step stops the run if it fails.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No permissions unless a job asks for them.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # Actions are pinned to an exact commit, so a moved tag can't change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks reads every commit
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # No package cache: a poisoned cache could swap packages, and installing takes seconds.
+          package-manager-cache: false
+
+      - name: Install packages, without running their install scripts
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        run: npm run lint -- --deny-warnings
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Check the built browser files
+        run: npm run check:build
+
+      # Fails on any high or critical advisory, except one Sahor accepted in audit-exceptions.json,
+      # until its expiry date (at most 31 days).
+      - name: Audit packages for known security problems
+        run: npm run audit:packages
+
+      # Staging and production keep the migrations they've run, so one that's on main is never
+      # changed, renamed or deleted. A change goes in a new migration.
+      - name: Refuse changes to migrations already on main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only --diff-filter=DMRT "$BASE_SHA"...HEAD -- supabase/migrations)"
+          if [ -n "$changed" ]; then
+            echo "These migrations are already on main. Make a new migration instead:"
+            echo "$changed"
+            exit 1
+          fi
+
+      # Staging runs each seed file only the first time it sees it, so one that's on main is never
+      # changed either. New placeholder data goes in a new seed file (supabase/README.md).
+      - name: Refuse changes to seed files already on main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only --diff-filter=DMRT "$BASE_SHA"...HEAD -- supabase/seeds)"
+          if [ -n "$changed" ]; then
+            echo "These seed files are already on main. Add a new seed file instead:"
+            echo "$changed"
+            exit 1
+          fi
+
+      - name: Scan every commit for secrets
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 .
+
+  # Runs every migration on a fresh local Supabase, then checks the database's roles and grants
+  # against the allowlist, and the wrapper against the database. Nothing here reaches staging or
+  # production, and the job holds no secrets.
+  database:
+    name: Database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install packages, without running their install scripts
+        run: npm ci --ignore-scripts
+
+      # The same version as on Sahor's Mac, checked against the fingerprint Supabase published.
+      - name: Install the Supabase CLI
+        env:
+          SUPABASE_CLI_VERSION: 3.0.0
+          SUPABASE_CLI_SHA256: eeb61edcd59a4735fcb5e58596574f25d03d420efca779f43ddb307e1cc5c754
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/supabase.tar.gz" \
+            "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/supabase.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/supabase.tar.gz" -C "$RUNNER_TEMP" supabase
+
+      # The database, Supabase Auth, its gateway and the test mailbox. Not Studio: nobody looks.
+      - name: Start the local Supabase and run every migration
+        run: |
+          "$RUNNER_TEMP/supabase" start --exclude postgres-meta,studio
+
+      # The tests read the local addresses and keys from `supabase status`, the CLI's local defaults.
+      - name: Database and sign-in tests
+        env:
+          SUPABASE_CLI: ${{ runner.temp }}/supabase
+        run: npm run test:db
+
+  # The picture processor (processor/), its own package and its own Vercel project. Its packages are
+  # installed apart from the app's, so sharp never reaches the app's install; the tools (TypeScript,
+  # Vitest) come from the app's.
+  processor:
+    name: Processor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install the app's packages (for the tools), without running install scripts
+        run: npm ci --ignore-scripts
+
+      - name: Install the processor's packages, without running install scripts
+        run: npm ci --ignore-scripts --prefix processor
+
+      - name: Type check
+        run: npm run typecheck:processor
+
+      - name: Tests
+        run: npm run test:processor
+
+      # The same check as the app's: any high or critical advisory fails, except one Sahor accepted in
+      # audit-exceptions.json, until its expiry date.
+      - name: Audit the processor's packages for known security problems
+        run: npm run audit:packages -- processor

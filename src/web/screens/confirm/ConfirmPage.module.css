@@ -1,0 +1,47 @@
+/* The page an email link opens. Placeholder layout until Justin designs it: the masthead's words at the top, and
+   one narrow column the width of a side panel. */
+.page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--bi-paper);
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  letter-spacing: var(--bi-track-sans);
+  padding: var(--bi-space-14) var(--bi-margin-page) var(--bi-space-20);
+}
+
+.home {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-size: var(--bi-size-prose);
+  line-height: var(--bi-leading-panel-title);
+  color: var(--bi-ink);
+  text-decoration: none;
+}
+
+.home:hover {
+  text-decoration: underline;
+}
+
+.column {
+  max-width: var(--bi-panel-width);
+  margin: var(--bi-space-18) auto 0;
+}
+
+.title {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-weight: var(--bi-weight-regular);
+  font-size: var(--bi-size-prose);
+  line-height: var(--bi-leading-panel-title);
+  margin: 0 0 var(--bi-space-13);
+}
+
+.next {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink);
+  text-decoration: underline;
+}

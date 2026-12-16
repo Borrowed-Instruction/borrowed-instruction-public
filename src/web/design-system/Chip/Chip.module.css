@@ -1,0 +1,38 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bi-space-5);
+  max-width: 100%;
+  padding: var(--bi-space-4) var(--bi-space-4) var(--bi-space-4) var(--bi-space-6);
+  border: var(--bi-border-ink);
+  border-radius: var(--bi-radius);
+  color: var(--bi-ink);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  line-height: var(--bi-leading-micro);
+  letter-spacing: var(--bi-track-sans);
+  cursor: default;
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove {
+  padding: 0;
+  border: none;
+  border-radius: var(--bi-radius);
+  background: none;
+  color: var(--bi-ink-mid);
+  font-family: inherit;
+  font-size: var(--bi-size-chip-remove);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--bi-transition-state);
+}
+
+.remove:hover {
+  color: var(--bi-ink);
+}

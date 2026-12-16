@@ -1,0 +1,61 @@
+.section {
+  border-bottom: var(--bi-border);
+}
+
+.toggle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bi-space-11);
+  width: 100%;
+  padding: var(--bi-space-10) 0;
+  background: none;
+  border: none;
+  border-radius: var(--bi-radius);
+  cursor: pointer;
+  text-align: left;
+  color: var(--bi-ink);
+}
+
+.title,
+.heading {
+  font-family: var(--bi-font-sans);
+  font-weight: var(--bi-weight-medium);
+  letter-spacing: var(--bi-track-sans);
+  font-size: var(--bi-size-prose);
+  line-height: var(--bi-leading-wordmark);
+  color: var(--bi-ink);
+  margin: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+}
+
+.sign {
+  flex: 0 0 auto;
+  width: 1em;
+  text-align: center;
+}
+
+.body {
+  padding: var(--bi-space-1) 0 var(--bi-space-guide-end);
+}
+
+.heading {
+  margin: var(--bi-space-prose-head-top) 0 var(--bi-space-prose-head-bottom);
+}
+
+.prose {
+  font-family: var(--bi-font-serif);
+  letter-spacing: var(--bi-track-serif);
+  font-size: var(--bi-size-prose);
+  color: var(--bi-ink);
+  line-height: var(--bi-leading-prose);
+  margin: 0 0 var(--bi-space-prose);
+}

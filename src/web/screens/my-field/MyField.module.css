@@ -1,0 +1,48 @@
+/* A white page over the home page (layer 1) and the shared field, as in the prototype. The masthead
+   (20) and the dock (22) stay above it. */
+.own {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--bi-paper);
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.page {
+  padding: var(--top-pad) var(--bi-margin-page) var(--bi-space-field-end);
+}
+
+/* Above the masthead (20), which spans the page's width. */
+.exit {
+  position: absolute;
+  top: var(--bi-space-header-top);
+  right: var(--bi-margin-page);
+  z-index: 21;
+}
+
+.hint {
+  position: fixed;
+  right: var(--bi-margin-page);
+  bottom: var(--bi-hint-bottom);
+  z-index: 22;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  color: var(--bi-ink-faint);
+  text-align: right;
+  margin: 0;
+  line-height: var(--bi-leading-list);
+}
+
+/* The labels to choose from when initials match several sentences. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bi-space-6);
+  margin-top: var(--bi-space-10);
+}

@@ -1,0 +1,16 @@
+{
+  "name": "bi-processor",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Reads, checks and resizes uploaded pictures for Borrowed Instruction. Deployed as its own Vercel project, holding no database, Auth or R2 credentials.",
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "sharp": "0.35.5"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
+  }
+}
