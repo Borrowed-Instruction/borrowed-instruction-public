@@ -525,16 +525,22 @@ A Cloudflare Worker calls the runner every minute (free plan: up to 5 cron trigg
 **When BI goes public,** delete `VERCEL_BYPASS` here and in Vercel. A change to `scheduler/worker.js` is pasted in again by hand.
 
 ### P10. Limits on what one visitor can send (once)
-1. **Vercel → BI's project → Firewall → Configure → New rule,** one for each, matched on the request path, rate-limited per IP address in a 60-second window, answering `429`:
+Vercel Hobby allows one rate limit rule a project, so it covers sign-in and the dictionary together. Done on 2026-12-16, and proven from a signed-in browser (30 requests answered, the next 10 refused with `429`).
 
-   | Name | Path | Requests a minute |
-   |---|---|---|
-   | `define` | starts with `/api/define` | 60 |
-   | `auth` | starts with `/api/auth/` | 20 |
-   | `api` | starts with `/api/` | 600 |
+1. **Vercel → BI's project → Firewall → Rules → Add Rule,** named `auth and define`:
+   - **If:** Request Path, **Matches expression**, `^/api/(auth/|define)`. One condition, so there's no question of how an OR and an AND group.
+   - **Rate Limit:** Fixed Window, `60` seconds, `30` requests, key **IP Address**.
+   - **Then:** Too Many Requests (429).
 
-   The database counts its own limits per person whatever happens here. If people in the alpha meet these, loosen them.
-2. **Vercel → the team's Settings → Billing → Spend Management:** a monthly amount, with notifications to you, and **pause production deployments** off (a paused BI can't take anything down).
+   The database counts its own limits per person whatever happens here. Without Pro, nothing at the edge limits the rest of `/api/`. If people in the alpha meet this one, loosen it.
+
+**Check:** from a browser signed in to Vercel, on `https://borrowed-instruction.vercel.app`, the console:
+```js
+const codes = []; for (let i = 0; i < 40; i++) codes.push((await fetch('/api/define?word=t' + i)).status); console.log(codes.join(' '))
+```
+About 30 answers, then `429`. From outside, Vercel's login answers first (`302`), so this can't be checked with `curl` while BI is behind it.
+
+**On Hobby there's no spend management.** If BI goes over Hobby's monthly allowance, Vercel can pause the whole team until it's resolved, and a paused BI can't take anything down. Watch the team's **Usage** page; moving back to Pro brings the spend settings back.
 
 ### P11. Prove it (once, still behind Vercel's login)
 1. **An account for yourself:** **Authentication → Users → Add user → Send invitation**, to your own address. Its email comes from `no-reply@borrowedinstruction.com`, and its link opens `https://borrowedinstruction.com/confirm`. Accept, choose a username and a password of 12 characters or more.
