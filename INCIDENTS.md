@@ -48,7 +48,8 @@ After any change in Vercel: **redeploy production** (new settings reach only new
 | R2's runner token | Vercel: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare: **R2 → Manage API tokens**, create a new token like the old one (four buckets, read and edit), put both keys in Vercel, redeploy, delete the old token. |
 | The cache-clearing token | Vercel: `CLOUDFLARE_PURGE_TOKEN` | Cloudflare: **Account API tokens**, create a new one like the old (Cache Purge on the zone only), put it in Vercel, redeploy, delete the old one. |
 | Resend's sending key | Supabase: **Authentication → Emails → SMTP Settings** | Resend: **API Keys**, create a new sending key for the domain, paste it into Supabase's SMTP password, then delete the old one in Resend. |
-| The cron secret | Vercel: `CRON_SECRET` | A new one (`openssl rand -hex 32`) in Vercel, redeploy. |
+| The cron secret | Vercel: `CRON_SECRET`; Cloudflare: the scheduler Worker's secret | A new one (`openssl rand -hex 32`) in Vercel, redeploy, then the same value in the Worker. |
+| Vercel's protection bypass | Vercel: Deployment Protection; Cloudflare: the scheduler's `VERCEL_BYPASS` | Make a new one in Vercel, redeploy, then put it in the Worker. |
 | The processor's secret | `bi-processor`: `PRODUCTION_SECRET`; BI: `PROCESSOR_SECRET` | A new one in both, then redeploy `bi-processor`, then BI. Uploads fail for the minute between. |
 | A person's login (Supabase, Vercel, Cloudflare, Resend, GitHub) | that service | Change the password, check two-factor sign-in is still on, sign out every other session, and look at the service's audit log for changes you didn't make. |
 
