@@ -2,6 +2,8 @@
 
 Borrowed Instruction (BI) is a shared image library that everyone curates together: each label opens a visual field of the images people have given it.
 
+This repository is public. It started on 2026-12-16 from BI's earlier private repository, without the design prototype's export.
+
 ## Run it
 
 Use Node 24 (`nvm use` reads `.nvmrc`), then:

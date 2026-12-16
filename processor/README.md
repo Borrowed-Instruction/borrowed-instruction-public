@@ -2,7 +2,7 @@
 
 Reads, checks and resizes the pictures people upload. Reading picture files is the riskiest code BI runs (a crafted WebP ran code in libwebp in 2023), so it runs here, in a Vercel project of its own that holds no database, Auth or R2 credentials. BI's API hands it signed links: one to read the upload, and one to write each file it makes. A flaw in the image library could reach only that one upload's links.
 
-It's its own npm package (`sharp` is its only package) and its own Vercel project, `bi-processor`, built from this folder (Root Directory `processor`). One deployment, from `main`, serves staging's previews and production alike.
+It's its own npm package (`sharp` is its only package) and its own Vercel project, `bi-processor`, built from this folder (Root Directory `processor`). One deployment, from `main`, serves staging's previews and production alike. It builds from the public repository, `borrowed-instruction-public`.
 
 ## What it does
 
