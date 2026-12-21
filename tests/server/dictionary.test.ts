@@ -61,6 +61,16 @@ describe('looking a word up', () => {
     expect(definition?.text.length).toBeLessThanOrEqual(300)
     expect(definition?.text.endsWith('word…')).toBe(true)
   })
+
+  // JSON can carry half-characters as escapes. Two low ones in a tag's name made parse5 throw before
+  // 8.1.1 (GHSA-wp8c-jm64-5g84).
+  it('reads a sense whose tag has broken text in its name', async () => {
+    const { fetchFrom } = wiktionaryAnswering({ body: senses('Noun', 'A <b\uDC00\uDC00>smooth</b> surface.') })
+    expect(await lookUpDefinition('word', fetchFrom)).toEqual({
+      definition: { partOfSpeech: 'noun', text: 'A smooth surface' },
+      lasting: true,
+    })
+  })
 })
 
 describe('when Wiktionary misbehaves, the answer is no line, and it isn\'t kept', () => {
