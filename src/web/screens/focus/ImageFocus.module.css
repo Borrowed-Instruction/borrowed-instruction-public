@@ -15,42 +15,59 @@
   opacity: var(--bi-focus-scrim-opacity);
 }
 
+/* A size container, so the grid below reads the window without its scrollbar (cqw and cqh). */
 .scroller {
   position: absolute;
   inset: 0;
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
+  container-type: size;
   cursor: zoom-out;
 }
 
+/* Sahor's Figma frame (2026-12-21): 12 columns. Labels take 2, the picture 7 and readings 3. The
+   picture's container keeps its shape as the window changes, and is never taller than the window less
+   what the frame leaves above and below it. The stage fills the window, so its empty parts close the
+   picture, as the veil does. */
 .stage {
+  --col: calc((100cqw - 13 * var(--bi-focus-gutter)) / 12);
+  --box-w: calc(7 * var(--col) + 6 * var(--bi-focus-gutter));
+  --box-h: max(
+    var(--bi-focus-box-min),
+    min(var(--box-w) * var(--bi-focus-box-h) / var(--bi-focus-box-w), 100cqh - var(--bi-focus-reserve))
+  );
   position: relative;
-  margin: auto;
+  /* At least the window's height, and taller when a form under the caption needs it. */
+  align-self: flex-start;
+  width: 100%;
+  min-height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: calc(2 * var(--col) + var(--bi-focus-gutter)) var(--box-w) calc(3 * var(--col) + 2 * var(--bi-focus-gutter));
+  grid-template-rows: var(--box-h) auto auto;
+  align-content: start;
+  column-gap: var(--bi-focus-gutter);
+  padding: var(--bi-space-focus-top) var(--bi-focus-gutter) var(--bi-space-focus-end);
+}
+
+/* Each rail runs from the picture's top to the caption's bottom, and scrolls inside that height. The
+   rail adds nothing to the row's size (contain: size), so only the picture and its caption set it. */
+.rail {
+  grid-row: 1 / 3;
+  min-height: 0;
+  contain: size;
   display: flex;
-  align-items: flex-start;
-  gap: var(--bi-grid-gutter);
-  padding: var(--bi-space-focus-top) var(--bi-margin-page) var(--bi-space-focus-end);
-  max-width: 100%;
+  flex-direction: column;
   cursor: auto;
 }
 
-/* Each rail is as tall as the picture once it has loaded, and scrolls inside that height. */
-.rail {
-  height: var(--rail-h, auto);
-  max-height: var(--rail-h, none);
-  display: flex;
-  flex-direction: column;
-}
-
 .labels {
-  width: 170px;
-  flex: 0 0 170px;
+  grid-column: 1;
 }
 
 .readings {
-  width: 300px;
-  flex: 0 0 300px;
+  grid-column: 3;
 }
 
 .railHead {
@@ -70,12 +87,19 @@
   overflow-x: hidden;
 }
 
+/* Labels wrap as chips, left to right, inside their two columns. */
 .labelList {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: flex-start;
+  align-content: flex-start;
   gap: var(--bi-space-4);
   padding-bottom: var(--bi-space-8);
+}
+
+.labelList > .note {
+  flex: 0 0 100%;
 }
 
 .thread {
@@ -96,27 +120,41 @@
   margin: 0;
 }
 
-.center {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
+/* The centre's three parts, one under another in the grid's middle column: the picture, the caption
+   row, and the forms. */
 .frame {
-  position: relative;
-  display: inline-block;
-  vertical-align: top;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+.forms {
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+  cursor: auto;
+}
+
+/* The picture's own shape (--ratio is its height over its width) in the container: the full height for
+   a square or tall one, the full width for a wide one, whole and never cropped. */
 .image {
   display: block;
-  max-height: 70vh;
-  max-width: min(52vw, 760px, calc(100vw - 620px));
+  width: min(100%, calc(var(--box-h) / var(--ratio)));
+  height: auto;
+  aspect-ratio: calc(1 / var(--ratio));
   object-fit: contain;
   background: var(--bi-grey-plate);
   cursor: zoom-out;
 }
 
 .captionRow {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  cursor: auto;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -145,7 +183,11 @@
   align-items: flex-start;
   gap: var(--bi-space-4);
   max-width: 100%;
-  align-self: stretch;
+}
+
+/* A label with its removal box open takes a whole line. */
+.labelItem:has(> :nth-child(2)) {
+  flex: 0 0 100%;
 }
 
 .labelItem > :first-child {

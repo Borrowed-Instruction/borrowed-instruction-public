@@ -7,8 +7,8 @@ import type { RearrangeMode } from '../RearrangeControl/RearrangeControl'
 const GUTTER = 30
 const LADDERS = { wide: [16, 12, 9, 6, 4], mid: [12, 9, 7, 5, 4], narrow: [8, 6, 4, 3] }
 
-/** `tone` is the picture's main colour, worked out when it was processed (#rrggbb, or '' if unknown). `srcSet`, when given, lists its sizes. */
-export type LayoutImage = { id: number; src: string; srcSet?: string; ratio: number; tone: string; title: string; date: string }
+/** `srcSet`, when given, lists the picture's sizes. */
+export type LayoutImage = { id: number; src: string; srcSet?: string; ratio: number; title: string; date: string }
 export type Piece<T extends LayoutImage> = T & { x: number; y: number; w: number; h: number }
 
 function seededRandom(seed: number) {
@@ -48,30 +48,6 @@ function dateKey(raw: string) {
   return +y[1] * 10000 + m * 100 + d
 }
 
-/* A colour as [bucket, lightness]. Buckets: 0 white · 1 red · 2 orange · 3 yellow · 4 green · 5 blue · 6 indigo · 7 purple · 8 black. */
-function colourKey(hex: string | undefined): [number, number] {
-  const h = (hex ?? '').replace('#', '')
-  if (h.length < 6) return [9, 0]
-  const r = parseInt(h.slice(0, 2), 16) / 255
-  const g = parseInt(h.slice(2, 4), 16) / 255
-  const b = parseInt(h.slice(4, 6), 16) / 255
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const l = (max + min) / 2
-  const d = max - min
-  let hue = 0
-  let s = 0
-  if (d) {
-    s = d / (1 - Math.abs(2 * l - 1))
-    hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
-    hue = (hue * 60 + 360) % 360
-  }
-  if (l > 0.9 || (s < 0.15 && l >= 0.5)) return [0, l]
-  if (l < 0.12 || s < 0.15) return [8, l]
-  const bucket = hue < 15 || hue >= 340 ? 1 : hue < 45 ? 2 : hue < 70 ? 3 : hue < 165 ? 4 : hue < 225 ? 5 : hue < 260 ? 6 : 7
-  return [bucket, l]
-}
-
 function orderBy(list: LayoutImage[], mode: RearrangeMode, rand: () => number) {
   const idx = list.map((_, i) => i)
   if (mode === 'name') return idx.sort((a, b) => list[a].title.localeCompare(list[b].title) || a - b)
@@ -84,16 +60,10 @@ function orderBy(list: LayoutImage[], mode: RearrangeMode, rand: () => number) {
       if (y === null) return -1
       return x - y || a - b
     })
-  if (mode === 'colour')
-    return idx.sort((a, b) => {
-      const x = colourKey(list[a].tone)
-      const y = colourKey(list[b].tone)
-      return x[0] - y[0] || y[1] - x[1] || a - b
-    })
   return idx.sort(() => rand() - 0.5)
 }
 
-/** Places every picture (by colour, it reads each picture's tone): each gets a random span of 1–4 twelfths of the field, then drops into the columns.
+/** Places every picture: each gets a random span of 1–4 twelfths of the field, then drops into the columns.
     Random fills the lowest gap; the sorted modes read left to right, then wrap, so the field stays staggered. */
 export function layoutField<T extends LayoutImage>(
   list: T[],

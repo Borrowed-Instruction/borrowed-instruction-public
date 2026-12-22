@@ -30,9 +30,10 @@
 :root{
 /* two families only: a serif for voice, a grotesque for machinery.
    Both are system faces in the source prototype — no webfonts are shipped.
-   No fallback faces (Sahor, 2026-11-01): where a family isn't installed, the browser uses its default font. */
---bi-font-serif:'Times New Roman';
---bi-font-sans:'Helvetica Neue';
+   Fallbacks (Sahor, 2026-12-21, as in Justin's Lab): where Helvetica Neue isn't installed, Helvetica, Arial or the
+   browser's sans-serif; where Times New Roman isn't, Times or the browser's serif. */
+--bi-font-serif:'Times New Roman',Times,serif;
+--bi-font-sans:'Helvetica Neue',Helvetica,Arial,sans-serif;
 
 /* tracking is part of the identity — never 0 */
 --bi-track-serif:-0.03em; /* @kind other */
@@ -201,8 +202,14 @@
 --bi-space-card-line:4px;       /* between an article card's lines */
 --bi-space-reading:13px;        /* around a reading, and between it and Like */
 --bi-space-caption:12px;        /* between an opened picture and its caption */
---bi-space-focus-top:40px;      /* above an opened picture */
+--bi-space-focus-top:108px;     /* above an opened picture */
 --bi-space-focus-end:90px;      /* below an opened picture */
+/* the opened picture's grid (Sahor's Figma frame, 2026-12-21): 12 columns, 816 x 630 for the picture at 1440 x 900 */
+--bi-focus-gutter:16px;         /* its margins and gutters */
+--bi-focus-box-w:816;           /* @kind other */ /* the picture's container, as a shape: width : height */
+--bi-focus-box-h:630;           /* @kind other */
+--bi-focus-reserve:270px;       /* the window's height always left for what's above and below the container */
+--bi-focus-box-min:80px;        /* the container's least height, in a very short window */
 --bi-space-title-gap:22px;      /* between the lines of a page title */
 --bi-space-title-end:48px;      /* below a page title */
 --bi-space-article-top:88px;    /* above an article, clear of Exit */
@@ -236,7 +243,7 @@
 --bi-space-prose-rule:1.6em;
 
 --bi-hover-dim:.82;             /* @kind other */
---bi-focus-scrim-opacity:.86;   /* @kind other */ /* the white veil behind an opened picture */
+--bi-focus-scrim-opacity:.9;    /* @kind other */ /* the white veil behind an opened picture */
 --bi-dur-indicator:.2s;         /* @kind other */
 --bi-dur-word:.24s;             /* @kind other */
 --bi-dur-reveal:.9s;            /* @kind other */

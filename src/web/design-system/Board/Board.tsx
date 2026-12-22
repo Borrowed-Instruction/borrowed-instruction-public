@@ -10,7 +10,8 @@ type BoardProps<T extends LayoutImage> = {
   mode: RearrangeMode
   /** A step on the zoom ladder: 0 is the most columns. */
   zoom: number
-  onOpen?: (piece: Piece<T>) => void
+  /** `order` is every picture's id as the board shows them, left to right and top to bottom, for browsing. */
+  onOpen?: (piece: Piece<T>, order: number[]) => void
   /** Shown instead of the field when there are no pictures. */
   empty: ReactNode
 }
@@ -36,6 +37,8 @@ export function Board<T extends LayoutImage>({ images, seed, mode, zoom, onOpen,
     [images, width, cols, seed, mode],
   )
 
+  const order = useMemo(() => [...pieces].sort((a, b) => a.y - b.y || a.x - b.x).map((p) => p.id), [pieces])
+
   return (
     <div ref={hostRef} className={styles.board} style={{ '--board-h': (images.length ? height : 300) + 'px' } as CSSProperties}>
       {!images.length && empty}
@@ -49,7 +52,7 @@ export function Board<T extends LayoutImage>({ images, seed, mode, zoom, onOpen,
           y={p.y}
           width={p.w}
           height={p.h}
-          onOpen={onOpen && (() => onOpen(p))}
+          onOpen={onOpen && (() => onOpen(p, order))}
         />
       ))}
     </div>

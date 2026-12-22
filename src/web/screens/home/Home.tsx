@@ -16,7 +16,7 @@ import {
   type WordImage,
 } from '../../design-system'
 import { api } from '../../api'
-import { contactAddresses } from '../../contact'
+import { contactAddresses, instagramUrl } from '../../contact'
 import { toArticle } from '../../library'
 import { useApi } from '../../useApi'
 import { ArticleView } from '../article/ArticleView'
@@ -318,6 +318,7 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
                   links: [
                     { label: 'Email', href: `mailto:${contactAddresses.hello}` },
                     { label: 'Takedowns', href: `mailto:${contactAddresses.takedowns}` },
+                    { label: 'Instagram', href: instagramUrl },
                   ],
                 },
               ]}

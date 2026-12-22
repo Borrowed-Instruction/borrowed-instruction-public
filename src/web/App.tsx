@@ -13,6 +13,7 @@ import { useField } from './screens/field/useField'
 import { MyField } from './screens/my-field/MyField'
 import { useMyField } from './screens/my-field/useMyField'
 import { ReadingMode } from './screens/reading/ReadingMode'
+import { neighbour } from './screens/focus/browse'
 import { OpenedPicture } from './screens/focus/ImageFocus'
 import { UploadPanel } from './screens/upload/UploadPanel'
 import { Home } from './screens/home/Home'
@@ -71,6 +72,8 @@ export default function App() {
     setHistoryLook(null)
     setOwn(false)
     setReading(false)
+    /* A picture still open keeps nothing of their board's order, so ← and → can't step through their saves. */
+    setBrowse([])
     try {
       await accountApi.signOut()
     } catch {
@@ -87,6 +90,24 @@ export default function App() {
   const [mode, setMode] = useState<RearrangeMode>('random')
   const [zoom, setZoom] = useState(1)
   const [focusId, setFocusId] = useState<number | null>(null)
+  /* The order of the pictures on the board a picture was opened from, for ← and →; empty for any other screen. */
+  const [browse, setBrowse] = useState<number[]>([])
+  const openFromBoard = (id: number, order: number[]) => {
+    setBrowse(order)
+    setFocusId(id)
+  }
+  const openAlone = (id: number) => openFromBoard(id, [])
+  /* Not behind an open side panel. */
+  const stepFocus =
+    focusId !== null && panel === null && activityLook === null && browse.includes(focusId)
+      ? (step: -1 | 1) => {
+          const next = neighbour(browse, focusId, step)
+          if (next === null) return
+          /* The picture first clicked keeps the keyboard's focus under the veil: Enter would open it again. */
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          setFocusId(next)
+        }
+      : undefined
   /* Closing a picture in My field asks for it again, so a picture unsaved there leaves (the last answer stays meanwhile). */
   const closeFocus = useCallback(() => {
     setFocusId(null)
@@ -175,7 +196,7 @@ export default function App() {
           selected={selected}
           onToggleLabel={(l) => setQuery((selected.includes(l) ? selected.filter((x) => x !== l) : [...selected, l]).join(' / '))}
           onChoose={(term, label) => setQuery(terms.map((t) => (t === term ? label : t)).join(' / '))}
-          onOpen={setFocusId}
+          onOpen={openFromBoard}
           onNearEnd={field.loadMore}
           seed={seed}
           mode={mode}
@@ -188,7 +209,7 @@ export default function App() {
           data={data}
           topOffset={topPad - 4}
           onJump={jump}
-          onOpen={setFocusId}
+          onOpen={openAlone}
           onReading={openReading}
           onActivity={() => (signedIn ? openHistory() : setPanel('login'))}
         />
@@ -205,7 +226,7 @@ export default function App() {
           result={mine.result}
           searching={ownTerms.length > 0}
           onChoose={(term, label) => setOwnQuery(ownTerms.map((t) => (t === term ? label : t)).join(' / '))}
-          onOpen={setFocusId}
+          onOpen={openFromBoard}
           onNearEnd={mine.loadMore}
           onExit={() => {
             setOwn(false)
@@ -307,11 +328,11 @@ export default function App() {
           labels={data ? data.labelsInUse.map((l) => l.label) : []}
           me={account.account.handle}
           onExit={() => setReading(false)}
-          onOpen={setFocusId}
+          onOpen={openAlone}
         />
       )}
       {historyLook !== null && account.state === 'signedIn' && (
-        <ActivityPage look={historyLook} onExit={() => setHistoryLook(null)} onOpen={setFocusId} onSeen={activitySeen} />
+        <ActivityPage look={historyLook} onExit={() => setHistoryLook(null)} onOpen={openAlone} onSeen={activitySeen} />
       )}
       {focusId !== null && (
         <OpenedPicture
@@ -322,6 +343,7 @@ export default function App() {
           me={account.state === 'signedIn' ? account.account.handle : null}
           labelsInUse={data ? data.labelsInUse.map((l) => l.label) : []}
           onClose={closeFocus}
+          onStep={stepFocus}
           onJump={jump}
           onRequireAccount={requireAccount}
         />
@@ -334,7 +356,7 @@ export default function App() {
           labelsInUse={data ? data.labelsInUse.map((l) => l.label) : []}
           onOpen={(id) => {
             setPanel(null)
-            setFocusId(id)
+            openAlone(id)
           }}
         />
       )}
@@ -344,7 +366,7 @@ export default function App() {
           onClose={() => setActivityLook(null)}
           onOpen={(picture) => {
             setActivityLook(null)
-            setFocusId(picture)
+            openAlone(picture)
           }}
           onViewAll={openHistory}
           onSeen={activitySeen}

@@ -6,3 +6,6 @@ export const contactAddresses = {
   takedowns: 'takedowns@borrowedinstruction.com',
   security: 'security@borrowedinstruction.com',
 } as const
+
+/** BI's Instagram account (Sahor, 2026-12-21). Opened in a new tab from Home's footer. */
+export const instagramUrl = 'https://www.instagram.com/borrowedinstruction/'
