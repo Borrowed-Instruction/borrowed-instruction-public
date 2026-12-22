@@ -604,6 +604,7 @@ describe('the labels given with an upload', () => {
       [{ text: labelText('raw'), raw: '' }],
       [{ text: labelText('raw'), raw: 'x'.repeat(201) }],
       [{ text: labelText('raw') }],
+      [{ text: `${prefix}four words are many`, raw: 'x' }],
       [{ text: 5, raw: 'x' }],
       ['just a string'],
       { text: labelText('not a list'), raw: 'x' },

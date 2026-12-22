@@ -1,7 +1,9 @@
-// Activity (pull request 22): what changed in the library, newest first: pictures uploaded, and labels
-// added to pictures afterwards, with who did each. For signed-in people only, never cached. What the
-// routes take and answer, for the API and the browser alike.
+// Activity (pull request 22): what changed in the library, newest first: pictures uploaded, labels
+// added to pictures afterwards, and changes to pictures' details (pull request 26), with who did each.
+// For signed-in people only, never cached. What the routes take and answer, for the API and the browser
+// alike.
 import { z } from 'zod'
+import type { DetailChange } from './details.js'
 import type { ImageHost } from './images.js'
 import type { PictureDetails } from './library.js'
 
@@ -12,17 +14,17 @@ export const activityPageSize = 50
 /** The count on ≡ stops here. */
 export const activityUnseenMost = 99
 
-export const activityKinds = ['upload', 'label'] as const
+export const activityKinds = ['upload', 'label', 'edit'] as const
 export type ActivityKind = (typeof activityKinds)[number]
 
 /**
  * A row's place in Activity, as text: when it happened (microseconds since 1970), its kind, and the
- * picture's id (an upload) or the label link's (a label). Rows are ordered by all three, newest first,
- * so a page can start exactly after the last row of the one before.
+ * picture's id (an upload), the label link's (a label) or the change's (an edit). Rows are ordered by
+ * all three, newest first, so a page can start exactly after the last row of the one before.
  */
 export type ActivityPlace = { readonly micros: string; readonly kind: ActivityKind; readonly id: number }
 
-const placePattern = /^([0-9]{1,17})-(upload|label)-([1-9][0-9]{0,14})$/
+const placePattern = /^([0-9]{1,17})-(upload|label|edit)-([1-9][0-9]{0,14})$/
 
 /** A row's place as it goes into an address or a body. */
 export function placeText(place: ActivityPlace): string {
@@ -34,7 +36,7 @@ export function readPlace(text: string): ActivityPlace | null {
   const found = placePattern.exec(text)
   if (found === null) return null
   const [, micros, kind, id] = found
-  if (micros === undefined || id === undefined || (kind !== 'upload' && kind !== 'label')) return null
+  if (micros === undefined || id === undefined || (kind !== 'upload' && kind !== 'label' && kind !== 'edit')) return null
   return { micros, kind, id: Number(id) }
 }
 
@@ -71,11 +73,15 @@ export type ActivityItem = {
   readonly label: { readonly id: number; readonly text: string } | null
   /** The picture's labels now, A→Z, for an upload's row. */
   readonly labels: string[]
-  /** Who did it: their username. */
+  /** The change to its details, for an edit's row: what to flag, and each field before and after. */
+  readonly edit: { readonly id: number; readonly changes: DetailChange[] } | null
+  /** Who did it: their username, or nothing for someone whose account is gone. */
   readonly by: string
+  /** The person asking did it, so there's nothing for them to flag on an edit. */
+  readonly mine: boolean
   /** When, as an ISO 8601 time. */
   readonly at: string
-  /** The person asking has an open flag on it: the picture (an upload) or the label on it. */
+  /** The person asking has an open flag on it: the picture (an upload), the label on it, or the change. */
   readonly flagged: boolean
 }
 

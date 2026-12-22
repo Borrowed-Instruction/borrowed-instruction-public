@@ -22,11 +22,21 @@
 /**
  * Saved with every label (normaliser_version), so labels can be normalised again if the rules change.
  * 1: normLabel, with spelling correction (staging only, 2026-11-20 to 2026-11-24). 2: labelToSave.
+ * 3: a curly apostrophe inside a word is an apostrophe (pull request 26).
  */
-export const normaliserVersion = 2;
+export const normaliserVersion = 3;
 
 const BI_MAX_WORDS = 20;
 const CJK = /[\u3400-\u9fff\uac00-\ud7af\u3040-\u30ff\uf900-\ufaff]/;
+
+/** Whether text is written without spaces between words: Chinese, Japanese or Korean. */
+export const writtenWithoutSpaces = (text: string) => CJK.test(text);
+
+/**
+ * The apostrophe phones and editors type (’) written as a plain one where it's inside a word, so
+ * "women’s" is one word, as "women's" is. Curly quotes around a word stay punctuation.
+ */
+export const plainApostrophes = (text: string) => text.replace(/(?<=\p{L})[’ʼ](?=\p{L})/gu, "'");
 
 const BI_WORDS = ('a about above across after again against air all alone along always am among an and animal animals another any are arm arms around art as at away baby back bad bag ball bar bare be beach bed bedroom before behind being below beside between big bird birds black blank blue boat body bodies book books bottle box boy bread bridge bright brother brown building burn bus but by cake camera can car card cat chair child children church city clean clock close closed cloth clothes cloud coat coffee cold colour color company corner could country crowd cup curtain dance dark daughter day dead death desk did do dog door down dream dress drink dry each ear early earth eat edge empty end evening every eye eyes face fall family far father field fire fish flag floor flower flowers fly food foot for forest friend from front fruit full game games garden girl glass go gold good green grey ground group hair half hand hands happy hard has hat have he head heart heavy her here high hill him his history hole home horse hot house how i ice if image images in inside interior intimacy into is it its jacket key kiss kitchen knife lake lamp land last late leaf leg legs letter life light like line lip lips little live long look lost love low machine made make mall malls man many map me memory men mirror money moon morning mother mountain mouth much music my name near neck new night no nobody not nothing now nude object objects of off office old on one only open or orange other our out outside over own page paint painting paper park party past people performance person phone photo photograph picture piece pink place plant plate pool portrait portraits pose power private public purple quiet rain red river road rock room rope round run runway sad same sand school sea seat see shadow she ship shirt shoe shoes shop short sign silence silver sister sit skin sky sleep small smile smoke snow so soft some someone something son song sound space speak stage stair stairs stand standing star still stone stop store street string sun table tables talk tall tea the their them then there these they thing things this those through time to together tomorrow tongue too tooth top touch towel town toy train tree trees two under uniform up us very view wait walk wall walls war warm was watch water way we weather were what when where white who whose why wife wind window windows wine winter with woman women wood word work world write year yellow yes yesterday you young your').split(' ');
 const BI_VERBS = 'ask bake bark bathe beg begin bend bite bleed blow boil break breathe bring build burn buy call carry catch change chase chew choose clap climb close collect come cook count cover crawl cry cut dance dig dive draw dream dress drink drive drop dry eat fall feed feel fight fill find fish float fly fold follow forget freeze give glow go grow hang hate hear hide hit hold hop hope hug hunt hurry jump keep kick kneel knit know laugh lay lead lean leave lie lift listen live lose love make marry meet melt mix move need open pack paint pass pay pick plan play pour pray pull push put read rest ride ring rise roll run rush say scream see sell send sew shake shine shoot shop shout show shut sing sink sit skip sleep slide smell smile smoke sneeze speak spend spill spin spit split stand stare start stay steal step stick stir stop study swim swing take talk taste teach tear tell think throw tie touch try turn type wait wake walk wash watch wave wear weep win wish work worry write yell'.split(' ');
@@ -118,7 +128,7 @@ function lemma(w: string) {
 }
 
 function words(raw: string) {
-  return String(raw || '').toLowerCase()
+  return plainApostrophes(String(raw || '').toLowerCase())
     .replace(/\([^)]*\)/g, '')
     .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')
     .trim().split(/\s+/).filter(Boolean);
@@ -147,7 +157,8 @@ export function labelToSave(raw: string) {
   const str = String(raw || '').trim();
   if (!str) return '';
   if (CJK.test(str)) return str.replace(/\s+/g, ' ');
-  const ws = words(str).slice(0, BI_MAX_WORDS);
+  // A dash or an apostrophe on its own is punctuation, not a word.
+  const ws = words(str).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, BI_MAX_WORDS);
   const first = ws[0];
   if (first === undefined) return '';
   return ws.length === 1 ? singularToSave(first) : ws.join(' ');

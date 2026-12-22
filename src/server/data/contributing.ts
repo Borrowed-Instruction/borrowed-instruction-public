@@ -6,12 +6,13 @@
 // rows itself. Deleting goes through the database's own functions (delete_my_label,
 // delete_my_reading, undo_delete_my_reading, delete_my_picture), which give the same answer whether
 // something was erased or kept for a hold or a flag.
-import type { MyPictureAnswer } from '../../shared/contributing.js'
+import type { FlagTarget, MyPictureAnswer } from '../../shared/contributing.js'
+import type { DetailsToSave, PictureCaption } from '../../shared/details.js'
 import type { LabelInUse, Reading } from '../../shared/library.js'
 import type { UploadLabel } from '../../shared/uploads.js'
 import { normaliserVersion } from '../../shared/normaliser.js'
 import { sql, type Row, type Transaction } from '../db/database.js'
-import { toLabel } from './library.js'
+import { toCaption, toLabel } from './library.js'
 import { recordPair } from './reading-mode.js'
 
 // Postgres gives bigint as text; every id here fits a JavaScript number exactly.
@@ -34,6 +35,34 @@ export async function pictureIsVisible(tx: Transaction, picture: number): Promis
   return rows.length > 0
 }
 
+/** A picture's details now, or null if the caller can't see it. */
+export async function pictureCaption(tx: Transaction, picture: number): Promise<PictureCaption | null> {
+  const [row] = await tx.query(sql`
+    select v.title, v.creator, v.year, v.location, v.unknown, v.source_url
+    from public.visible_images as v
+    where v.id = ${picture}::bigint
+  `)
+  return row === undefined ? null : toCaption(row)
+}
+
+/**
+ * Saves a change to a picture's details, through private.edit_picture_details: anyone signed in may
+ * change a live, public picture that isn't held, a limit counts each save, and only what changed is
+ * written and kept in its history. 'gone' for a picture they can't change.
+ */
+export async function editDetails(tx: Transaction, picture: number, change: DetailsToSave): Promise<'saved' | 'unchanged' | 'gone'> {
+  const [row] = await tx.query<{ answer: string }>(sql`
+    select private.edit_picture_details(
+      ${picture}::bigint, ${change.title}, ${change.creator}, ${change.year}, ${change.location}, ${change.link},
+      ${change.unknown}::text[], ${change.removeLink}
+    ) as answer
+  `)
+  if (row?.answer !== 'saved' && row?.answer !== 'unchanged' && row?.answer !== 'gone') {
+    throw new Error('The database answered something unexpected.')
+  }
+  return row.answer
+}
+
 /** What the caller has done on a picture they can see, or null if they can't see it. */
 export async function myPicture(tx: Transaction, picture: number): Promise<MyPictureAnswer | null> {
   const [found] = await tx.query<{ mine: boolean }>(sql`
@@ -42,6 +71,8 @@ export async function myPicture(tx: Transaction, picture: number): Promise<MyPic
     where v.id = ${picture}::bigint
   `)
   if (found === undefined) return null
+  const details = await pictureCaption(tx, picture)
+  if (details === null) return null
 
   // Saves and flags: each person reads only their own (the policies); the person's id is named too.
   const [saved] = await tx.query(sql`
@@ -81,6 +112,13 @@ export async function myPicture(tx: Transaction, picture: number): Promise<MyPic
     where rr.status = 'open' and il.image_id = ${picture}::bigint and il.status = 'live'
     order by il.label_id
   `)
+  const flaggedReadingRows = await tx.query<{ reading_id: string }>(sql`
+    select f.target_id as reading_id
+    from public.reports as f
+    join public.readings as r on r.id = f.target_id
+    where f.target_type = 'reading' and f.status = 'open' and r.image_id = ${picture}::bigint
+    order by f.target_id
+  `)
   return {
     uploadedByMe: found.mine === true,
     saved: saved !== undefined,
@@ -89,6 +127,8 @@ export async function myPicture(tx: Transaction, picture: number): Promise<MyPic
     myReadings: readingRows.map(toReading),
     liked: likedRows.map((row) => num(row.reading_id)),
     removalRequested: requestedRows.map((row) => num(row.label_id)),
+    flaggedReadings: flaggedReadingRows.map((row) => num(row.reading_id)),
+    details,
   }
 }
 
@@ -272,21 +312,48 @@ export async function setSaved(tx: Transaction, picture: number, save: boolean):
   return true
 }
 
+type Flagged = { readonly type: 'image' | 'image_label' | 'reading' | 'image_edit'; readonly id: number }
+
 /**
- * Flags a picture, or a label on one, with a reason. Flagging something twice while the first is
- * open changes nothing. False if there's no such thing the caller may see.
+ * The thing on a picture to flag, or null if there's no such thing on it that the caller may flag:
+ * their own reading or change isn't theirs to flag, and a hidden change can't be seen.
  */
-export async function flag(tx: Transaction, picture: number, label: number | undefined, reason: string): Promise<boolean> {
-  if (!(await pictureIsVisible(tx, picture))) return false
-  let target: { type: 'image' | 'image_label'; id: number } = { type: 'image', id: picture }
-  if (label !== undefined) {
+async function flagTarget(tx: Transaction, picture: number, what: FlagTarget): Promise<Flagged | null> {
+  if (what.label !== undefined) {
     const [link] = await tx.query<{ id: string }>(sql`
       select il.id from public.image_labels as il
-      where il.image_id = ${picture}::bigint and il.label_id = ${label}::bigint and il.status = 'live'
+      where il.image_id = ${picture}::bigint and il.label_id = ${what.label}::bigint and il.status = 'live'
     `)
-    if (link === undefined) return false
-    target = { type: 'image_label', id: num(link.id) }
+    return link === undefined ? null : { type: 'image_label', id: num(link.id) }
   }
+  if (what.reading !== undefined) {
+    const [reading] = await tx.query<{ id: string }>(sql`
+      select r.id from public.readings as r
+      where r.id = ${what.reading}::bigint and r.image_id = ${picture}::bigint and r.status = 'live'
+        and r.visibility = 'public' and r.author_id <> (select auth.uid())
+    `)
+    return reading === undefined ? null : { type: 'reading', id: num(reading.id) }
+  }
+  if (what.edit !== undefined) {
+    const [change] = await tx.query<{ id: string }>(sql`
+      select e.id from public.image_edits as e
+      where e.id = ${what.edit}::bigint and e.image_id = ${picture}::bigint
+        and e.edited_by is distinct from (select auth.uid())
+    `)
+    return change === undefined ? null : { type: 'image_edit', id: num(change.id) }
+  }
+  return { type: 'image', id: picture }
+}
+
+/**
+ * Flags a picture, or a label, a reading or a change to its details on one, with a reason. Flagging
+ * something twice while the first is open changes nothing. False if there's no such thing the caller
+ * may see.
+ */
+export async function flag(tx: Transaction, picture: number, what: FlagTarget, reason: string): Promise<boolean> {
+  if (!(await pictureIsVisible(tx, picture))) return false
+  const target = await flagTarget(tx, picture, what)
+  if (target === null) return false
   const [open] = await tx.query(sql`
     select f.id from public.reports as f
     where f.target_type = ${target.type} and f.target_id = ${target.id}::bigint and f.status = 'open'

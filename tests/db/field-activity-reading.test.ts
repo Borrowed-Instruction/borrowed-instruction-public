@@ -304,6 +304,51 @@ describe('Activity', () => {
   })
 })
 
+describe('Activity and changes to details', () => {
+  it('shows each field before and after, by username, to flag by anyone but who made it', async () => {
+    const ada = await curator()
+    const bea = await curator()
+    const image = await picture(bea.person)
+    expect((await send('PATCH', `/api/images/${image}`, ada.cookie, { year: { value: '1988' }, title: { unknown: true } })).status).toBe(200)
+    const rowFor = async (cookie: string) => (await activity(cookie)).items.find((item) => String(item.picture.id) === image && item.kind === 'edit')!
+
+    const forAda = await rowFor(ada.cookie)
+    expect(forAda).toMatchObject({
+      by: ada.handle,
+      mine: true,
+      flagged: false,
+      label: null,
+      labels: [],
+      edit: { changes: [{ field: 'year', from: null, to: '1988' }] },
+    })
+    const forBea = await rowFor(bea.cookie)
+    expect(forBea.mine).toBe(false)
+    expect((await send('POST', '/api/flags', bea.cookie, { picture: Number(image), edit: forBea.edit!.id, reason: 'Wrong year.' })).status).toBe(200)
+    expect((await rowFor(bea.cookie)).flagged).toBe(true)
+    expect((await rowFor(ada.cookie)).flagged).toBe(false)
+
+    // A row's place pages like any other's.
+    const after = await activity(bea.cookie, `?limit=50&before=${forBea.place}`)
+    expect(after.items.some((item) => item.place === forBea.place)).toBe(false)
+  })
+
+  it('counts them for others, and keeps a gone account\'s without its name', async () => {
+    const ada = await curator()
+    const bea = await curator()
+    const image = await picture(bea.person)
+    const newest = (await activity(bea.cookie)).items[0]!
+    await send('POST', '/api/activity/seen', bea.cookie, { until: newest.place })
+    const before = await unseen(bea.cookie)
+    await send('PATCH', `/api/images/${image}`, ada.cookie, { title: { value: 'A new name' } })
+    expect(await unseen(bea.cookie)).toBe(before + 1)
+
+    await owner.query(`update public.users set status = 'deleted', deleted_at = now() where id = $1`, [ada.person.userId])
+    const row = (await activity(bea.cookie)).items.find((item) => String(item.picture.id) === image && item.kind === 'edit')
+    expect(row).toMatchObject({ by: '', mine: false })
+    expect(await unseen(bea.cookie)).toBe(before + 1)
+  })
+})
+
 describe('Reading Mode draws', () => {
   it('draws two different live pictures from the library, with their labels', async () => {
     const ada = await curator()

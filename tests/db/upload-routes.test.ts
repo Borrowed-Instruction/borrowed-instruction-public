@@ -283,7 +283,7 @@ describe('checking an upload', () => {
       [id],
     )
     expect(rows).toHaveLength(1)
-    expect(rows[0]?.normaliser_version).toBe(2)
+    expect(rows[0]?.normaliser_version).toBe(3)
   })
 
   it('goes live when the files come second, without the person waiting', async () => {
@@ -406,6 +406,9 @@ describe('completing and closing', () => {
     const slash = await send('POST', `/api/uploads/${id}/complete`, cookie, { ...caption, labels: ['AC/DC'] })
     expect(slash.status).toBe(400)
     expect(((await slash.json()) as { error: string }).error).toContain('/')
+    const long = await send('POST', `/api/uploads/${id}/complete`, cookie, { ...caption, labels: [`${label()} on the floor`] })
+    expect(long.status).toBe(400)
+    expect(((await long.json()) as { error: string }).error).toBe('Labels should be only three words.')
     expect((await send('POST', `/api/uploads/${id}/complete`, cookie, { ...caption, title: null, labels: [label()] })).status).toBe(400)
     expect(await statusOf(id)).toBe('processing')
   })

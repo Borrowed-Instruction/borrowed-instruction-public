@@ -125,12 +125,21 @@ export const relationGrants: readonly string[] = [
     'SELECT',
   ),
   ...columns('public.label_removal_requests', ['image_label_id', 'reason'], ['authenticated'], 'INSERT'),
-  // Activity, and each person's own "seen until" time.
-  'public.activity anon SELECT',
+  // Activity, and each person's own "seen until" time. Signed-in people only since changes to
+  // details joined it (pull request 26): their history is theirs to read, not a visitor's.
   'public.activity authenticated SELECT',
   ...columns('public.activity_reads', ['user_id', 'seen_until'], ['authenticated'], 'SELECT'),
   'public.activity_reads.seen_until authenticated INSERT',
   'public.activity_reads.seen_until authenticated UPDATE',
+  // The history of pictures' details (pull request 26): old and new values, with who made each. Read
+  // by signed-in people while the picture is visible and the edit isn't hidden (a policy); written only
+  // by private.edit_picture_details and the operators' functions.
+  ...columns(
+    'public.image_edits',
+    ['id', 'image_id', 'edited_by', 'by_operator', 'changes', 'hidden', 'created_at'],
+    ['authenticated'],
+    'SELECT',
+  ),
   // Published articles. Nobody writes them in the app yet.
   ...columns(
     'public.articles',
@@ -163,6 +172,10 @@ export const functionGrants: readonly string[] = [
   'private.draw_reading_pair(bigint[],bigint) authenticated EXECUTE',
   // Deleting your own picture (pull request 21): the same answer whether it's erased or kept.
   'private.delete_my_picture(bigint) authenticated EXECUTE',
+  // Changing a picture's details (pull request 26), and whether a label is three words at most, which
+  // the trigger that refuses longer ones asks as whoever adds the label.
+  'private.edit_picture_details(bigint,text,text,text,text,text,text[],boolean) authenticated EXECUTE',
+  'private.label_is_short(text) authenticated EXECUTE',
   // Uploads (2026-11-11): each step of the caller's own upload. Each checks that the caller is an
   // active curator and that the draft is theirs.
   'private.start_upload(text,inet) authenticated EXECUTE',
@@ -225,6 +238,8 @@ export const ownerRightsFunctions: readonly string[] = [
   // role may lock pictures).
   'private.delete_my_picture(bigint)',
   'private.lock_flagged_picture()',
+  // Changing a picture's details (pull request 26): no app role may write images or their history.
+  'private.edit_picture_details(bigint,text,text,text,text,text,text[],boolean)',
   // Limits: counting toward them (rate_limits is readable and writable by no app role), and the
   // trigger that calls it.
   'private.spend_limit(text)',

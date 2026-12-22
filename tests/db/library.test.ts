@@ -6,6 +6,7 @@ import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDatabase, sql, type Database, type Transaction } from '../../src/server/db/database.js'
 import {
+  addOldLongLabel,
   addPerson,
   addPicture,
   closeBiAppLogin,
@@ -392,9 +393,11 @@ describe('moderators', () => {
 })
 
 describe('labels', () => {
-  it('of four or more words are sentences, with initials worked out by the database', async () => {
+  it('saved before the three-word limit are still sentences, with initials worked out by the database', async () => {
     const short = await label(uniqueText(3))
-    const sentence = await label(uniqueText(4))
+    const long = uniqueText(4)
+    labelTexts.push(long)
+    const sentence = await addOldLongLabel(owner, long)
     const { rows } = await owner.query(
       'select id, is_sentence, initials from public.labels where id = any($1::bigint[]) order by id',
       [[short, sentence]],
