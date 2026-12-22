@@ -64,7 +64,8 @@ type FieldProps = {
   onToggleLabel: (label: string) => void
   /** A label chosen for initials that match several sentences. */
   onChoose: (term: string, label: string) => void
-  onOpen: (id: number) => void
+  /** `order`: the pictures as the board shows them, for ← and →. */
+  onOpen: (id: number, order: number[]) => void
   /** Scrolled near the end: the next page, if there is one. */
   onNearEnd: () => void
   seed: number
@@ -113,7 +114,7 @@ export function Field({ scrollRef, terms, result, openLabels, selected, onToggle
         <LabelIndex labels={openLabels} selected={selected} onToggle={onToggleLabel} />
         <div className={styles.main}>
           <Definitions rows={definitions} />
-          <Board images={images} seed={seed} mode={mode} zoom={zoom} onOpen={(p) => onOpen(p.id)} empty={empty} />
+          <Board images={images} seed={seed} mode={mode} zoom={zoom} onOpen={(p, order) => onOpen(p.id, order)} empty={empty} />
         </div>
       </div>
       {images.length > 0 && (

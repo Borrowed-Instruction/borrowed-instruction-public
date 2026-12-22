@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { Button } from '../Button/Button'
 import styles from './RearrangeControl.module.css'
 
-export type RearrangeMode = 'random' | 'name' | 'time' | 'colour'
+export type RearrangeMode = 'random' | 'name' | 'time'
 
 const MODES: { key: RearrangeMode; label: string }[] = [
   { key: 'random', label: 'Random' },
   { key: 'name', label: 'Name' },
   { key: 'time', label: 'Time' },
-  { key: 'colour', label: 'Colour' },
 ]
 
 type RearrangeControlProps = {

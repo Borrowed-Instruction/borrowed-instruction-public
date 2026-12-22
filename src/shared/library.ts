@@ -66,7 +66,7 @@ export type Picture = {
   readonly id: number
   /** Height divided by width. */
   readonly ratio: number
-  /** The main colour, as #rrggbb, and its hue (0 to 359): for Colour, worked out when it was processed. */
+  /** The main colour, as #rrggbb, and its hue (0 to 359), worked out when it was processed. No screen uses them since Rearrange lost Colour (pull request 25). */
   readonly tone: string | null
   readonly hue: number | null
   readonly title: string | null

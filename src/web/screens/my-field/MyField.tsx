@@ -16,7 +16,8 @@ type MyFieldProps = {
   searching: boolean
   /** A label chosen for initials that match several sentences. */
   onChoose: (term: string, label: string) => void
-  onOpen: (id: number) => void
+  /** `order`: the pictures as the board shows them, for ← and →. */
+  onOpen: (id: number, order: number[]) => void
   /** Scrolled near the end: the next page, if there is one. */
   onNearEnd: () => void
   onExit: () => void
@@ -69,7 +70,7 @@ export function MyField({ scrollRef, result, searching, onChoose, onOpen, onNear
           }}
         >
           <div className={styles.page} style={{ '--top-pad': topPad + 'px' } as CSSProperties}>
-            <Board images={images} seed={seed} mode={mode} zoom={zoom} onOpen={(p) => onOpen(p.id)} empty={empty} />
+            <Board images={images} seed={seed} mode={mode} zoom={zoom} onOpen={(p, order) => onOpen(p.id, order)} empty={empty} />
           </div>
         </div>
       </div>

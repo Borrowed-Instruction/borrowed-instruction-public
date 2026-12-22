@@ -2,7 +2,7 @@
 // security.txt that names one of them, and nothing for search engines while invite-only.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { contactAddresses } from '../../src/web/contact.js'
+import { contactAddresses, instagramUrl } from '../../src/web/contact.js'
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -13,9 +13,14 @@ describe('contact addresses', () => {
 
   it('replace the prototype\'s placeholders in Home\'s footer', () => {
     const home = read('src/web/screens/home/Home.tsx')
-    expect(home).not.toMatch(/example\.com|instagram/i)
+    expect(home).not.toMatch(/example\.com/i)
     expect(home).toContain('`mailto:${contactAddresses.hello}`')
     expect(home).toContain('`mailto:${contactAddresses.takedowns}`')
+  })
+
+  it('link to BI\'s Instagram account in Home\'s footer (Sahor, 2026-12-21)', () => {
+    expect(instagramUrl).toBe('https://www.instagram.com/borrowedinstruction/')
+    expect(read('src/web/screens/home/Home.tsx')).toContain('href: instagramUrl')
   })
 })
 

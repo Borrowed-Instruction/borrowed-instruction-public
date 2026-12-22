@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import type { PictureAnswer } from '../../../shared/library'
 import { api } from '../../api'
 import {
@@ -22,6 +22,7 @@ import {
 import { timeAgo, toOpened, type OpenedImage } from '../../library'
 import { useApi } from '../../useApi'
 import type { Contribution, PictureContributions, ShownLabel, ShownReading, Spot } from './contributing'
+import { arrowStep } from './browse'
 import styles from './ImageFocus.module.css'
 import { useContributions } from './useContributions'
 
@@ -36,6 +37,8 @@ type ImageFocusProps = {
   /** The field the picture was opened from, if any. */
   activeLabel?: string
   onClose: () => void
+  /** ← and → (-1, 1): the picture before or after this one on the screen it was opened from. Not given where there's no order. */
+  onStep?: (step: -1 | 1) => void
   onJump: (label: string) => void
   /** Someone signed out: saving, labelling, reading and liking open Login. */
   onRequireAccount: () => void
@@ -49,46 +52,46 @@ const signedOutLabels = (answer: PictureAnswer): ShownLabel[] => answer.labels.m
 const signedOutReadings = (answer: PictureAnswer): ShownReading[] => answer.readings.map((reading) => ({ ...reading, mine: false, liked: false }))
 
 /** The opened image, over a white veil: its labels at the left, the picture and its details in the centre, its readings at the right.
-    Both rails take the picture's exact height and scroll inside it. Someone signed in can add labels and readings, like, save,
+    Both rails run from the picture's top to its caption's bottom, and scroll inside that. Someone signed in can add labels and readings, like, save,
     flag, ask for a label to come off, and delete what they added; someone signed out is asked to log in. */
-export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClose, onJump, onRequireAccount, raised = false }: ImageFocusProps) {
+export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClose, onStep, onJump, onRequireAccount, raised = false }: ImageFocusProps) {
   const { image } = opened
-  const imgRef = useRef<HTMLImageElement>(null)
-  const [imgH, setImgH] = useState(0)
   const contributions = useContributions(image.id, answer, me)
   const steps = contributions?.steps ?? null
   const state = contributions?.state ?? null
   const [mode, setMode] = useState<Mode>(null)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  /* A reading or label typed and not sent yet: ← and → would lose it. */
+  const unsent = useRef({ reading: false, label: false })
+  const readingTyped = useCallback((typed: boolean) => {
+    unsent.current.reading = typed
+  }, [])
+  const labelTyped = useCallback((typed: boolean) => {
+    unsent.current.label = typed
+  }, [])
+  /* Where the mouse went down, so selecting text and letting go outside it doesn't close the picture. */
+  const pressed = useRef<EventTarget | null>(null)
 
-  useEffect(() => {
-    const el = imgRef.current
-    if (!el) return
-    const measure = () => {
-      if (el.clientHeight) setImgH(el.clientHeight)
-    }
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    measure()
-    if (!el.complete) el.addEventListener('load', measure)
-    return () => {
-      ro.disconnect()
-      el.removeEventListener('load', measure)
-    }
-  }, [image.id])
-
-  // Escape closes an open menu or form first, then the picture.
+  // Escape closes an open menu or form first, then the picture. ← and → browse, but not while typing, with a menu or form open,
+  // or with a reading or label typed and not sent.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape') {
+        const step = onStep ? arrowStep(e, menu || mode !== null || unsent.current.reading || unsent.current.label) : 0
+        if (step !== 0 && onStep) {
+          e.preventDefault()
+          onStep(step)
+        }
+        return
+      }
       if (menu) setMenu(false)
       else if (mode !== null) setMode(null)
       else onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, menu, mode])
+  }, [onClose, onStep, menu, mode])
 
   useEffect(() => {
     if (!menu) return
@@ -106,7 +109,8 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
 
   const labels = state?.labels ?? signedOutLabels(answer)
   const readings = state?.readings ?? signedOutReadings(answer)
-  const railHeight = (imgH ? { '--rail-h': imgH + 'px' } : {}) as CSSProperties
+  // The picture's shape sets its size in the container (ImageFocus.module.css).
+  const shape = { '--ratio': image.ratio > 0 ? image.ratio : 1 } as CSSProperties
   // When the picture was opened: readings say how long ago they were written from then.
   const [now] = useState(() => Date.now())
 
@@ -131,12 +135,17 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
       <div className={styles.veil} />
       <div
         className={styles.scroller}
+        data-backdrop
+        onMouseDown={(e) => {
+          pressed.current = e.target
+        }}
         onClick={(e) => {
-          if (e.target === e.currentTarget) onClose()
+          // The empty parts around the picture, its rails and its caption.
+          if (e.target === pressed.current && e.target instanceof HTMLElement && e.target.dataset.backdrop !== undefined) onClose()
         }}
       >
-        <div className={styles.stage}>
-          <aside className={`${styles.rail} ${styles.labels}`} style={railHeight}>
+        <div className={styles.stage} style={shape} data-backdrop>
+          <aside className={`${styles.rail} ${styles.labels}`}>
             <p className={styles.railHead}>{labels.length + (labels.length === 1 ? ' Label' : ' Labels')}</p>
             <LabelList
               // Closing Edit labels forgets a half-written reason.
@@ -148,7 +157,7 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
               onJump={onJump}
             />
             {steps && state ? (
-              <LabelAdder steps={steps} state={state} labels={labels} labelsInUse={labelsInUse} feedback={line('label')} />
+              <LabelAdder steps={steps} state={state} labels={labels} labelsInUse={labelsInUse} feedback={line('label')} onDraft={labelTyped} />
             ) : (
               <p className={`${styles.note} ${styles.railFoot}`}>
                 <LinkButton onClick={onRequireAccount}>Login</LinkButton>
@@ -157,46 +166,45 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
             )}
           </aside>
 
-          <div className={styles.center}>
-            <div className={styles.frame}>
-              <img
-                ref={imgRef}
-                src={image.src}
-                srcSet={image.srcSet || undefined}
-                sizes={image.srcSet ? '(max-width: 1100px) 90vw, 60vw' : undefined}
-                alt={image.title}
-                draggable={false}
-                onClick={onClose}
-                className={styles.image}
-              />
-            </div>
-            <div className={styles.captionRow}>
-              <Caption title={image.title} date={image.date} location={image.location} source={image.source} href={image.href} />
-              <div className={styles.actions}>
-                <SaveButton saved={state?.saved ?? false} onClick={steps ? () => void steps.toggleSave() : onRequireAccount} />
-                <div ref={menuRef} className={styles.menuWrap}>
-                  {menu && <MenuList size="sm" className={styles.menu} items={menuItems} />}
-                  <MenuButton
-                    size="sm"
-                    label="More"
-                    open={menu || mode !== null}
-                    disabled={steps !== null && state?.known !== true}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (!steps) return onRequireAccount()
-                      if (mode !== null) return setMode(null)
-                      setMenu((was) => !was)
-                    }}
-                  />
-                </div>
+          <div className={styles.frame} data-backdrop>
+            <img
+              src={image.src}
+              srcSet={image.srcSet || undefined}
+              sizes={image.srcSet ? '58vw' : undefined}
+              alt={image.title}
+              draggable={false}
+              onClick={onClose}
+              className={styles.image}
+            />
+          </div>
+          <div className={styles.captionRow}>
+            <Caption title={image.title} date={image.date} location={image.location} source={image.source} href={image.href} />
+            <div className={styles.actions}>
+              <SaveButton saved={state?.saved ?? false} onClick={steps ? () => void steps.toggleSave() : onRequireAccount} />
+              <div ref={menuRef} className={styles.menuWrap}>
+                {menu && <MenuList size="sm" className={styles.menu} items={menuItems} />}
+                <MenuButton
+                  size="sm"
+                  label="More"
+                  open={menu || mode !== null}
+                  disabled={steps !== null && state?.known !== true}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (!steps) return onRequireAccount()
+                    if (mode !== null) return setMode(null)
+                    setMenu((was) => !was)
+                  }}
+                />
               </div>
             </div>
-            {steps && state && (
-              <PictureForms mode={mode} state={state} steps={steps} feedback={line('picture')} onDone={() => setMode(null)} />
-            )}
           </div>
+          {steps && state && (
+            <div className={styles.forms}>
+              <PictureForms mode={mode} state={state} steps={steps} feedback={line('picture')} onDone={() => setMode(null)} />
+            </div>
+          )}
 
-          <aside className={`${styles.rail} ${styles.readings}`} style={railHeight}>
+          <aside className={`${styles.rail} ${styles.readings}`}>
             <p className={styles.railHead}>{readings.length + (readings.length === 1 ? ' Reading' : ' Readings')}</p>
             <div className={`${styles.railScroll} ${styles.thread}`}>
               {line('thread') && <div className={styles.threadLine}>{line('thread')}</div>}
@@ -218,7 +226,7 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
             </div>
             <div className={styles.railFoot}>
               {steps && state ? (
-                <Composer steps={steps} state={state} />
+                <Composer steps={steps} state={state} onDraft={readingTyped} />
               ) : (
                 <p className={styles.note}>
                   <LinkButton onClick={onRequireAccount}>Login</LinkButton>
@@ -309,15 +317,18 @@ type LabelAdderProps = {
   labels: readonly ShownLabel[]
   labelsInUse: readonly string[]
   feedback: ReactNode
+  /** Whether a label is typed and not added yet. */
+  onDraft: (typed: boolean) => void
 }
 
 /** "add a label", with suggestions from the labels in use, and the line that says what happened. */
-function LabelAdder({ steps, state, labels, labelsInUse, feedback }: LabelAdderProps) {
+function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: LabelAdderProps) {
   const [typed, setTyped] = useState('')
   const [suggesting, setSuggesting] = useState(false)
   const [active, setActive] = useState(-1)
   const [sending, setSending] = useState(false)
   const onIt = useMemo(() => labels.map((l) => l.text), [labels])
+  useEffect(() => onDraft(typed.trim() !== ''), [onDraft, typed])
   const hits = suggesting ? matchLabels([...labelsInUse], typed, onIt) : []
 
   const add = (text: string) => {
@@ -473,8 +484,9 @@ function PictureForms({ mode, state, steps, feedback, onDone }: PictureFormsProp
 }
 
 /** The reading composer: the text stays when it can't be left, and RETRY sends it again. */
-function Composer({ steps, state }: { steps: PictureContributions; state: Contribution }) {
+function Composer({ steps, state, onDraft }: { steps: PictureContributions; state: Contribution; onDraft: (typed: boolean) => void }) {
   const [draft, setDraft] = useState('')
+  useEffect(() => onDraft(draft.trim() !== ''), [onDraft, draft])
   const [sending, setSending] = useState(false)
   const leave = () => {
     if (sending) return
@@ -523,16 +535,22 @@ type OpenedPictureProps = Omit<ImageFocusProps, 'opened' | 'answer'> & { id: num
 export function OpenedPicture({ id, ...props }: OpenedPictureProps) {
   const loaded = useApi('picture:' + id, (signal) => api.picture(id, { signal }))
   const opened = useMemo(() => (loaded.state === 'ready' ? { opened: toOpened(loaded.data), answer: loaded.data } : null), [loaded])
-  const { onClose, raised = false } = props
+  const { onClose, onStep, raised = false } = props
 
   useEffect(() => {
     if (opened) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
+      else if (onStep) {
+        const step = arrowStep(e, false)
+        if (step === 0) return
+        e.preventDefault()
+        onStep(step)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [opened, onClose])
+  }, [opened, onClose, onStep])
 
   if (opened) return <ImageFocus key={id} opened={opened.opened} answer={opened.answer} {...props} />
   const line =
