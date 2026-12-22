@@ -1,8 +1,10 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react'
+import { labelTooLongMessage } from '../../../shared/labels'
 import { CloseButton, ControlButton, ExitButton, FeedbackLine, InfoButton, LabelSuggest, matchLabels } from '../../design-system'
 import { contributeApi, readingModeApi } from '../../api'
 import type { DrawnImage, LibraryImage } from '../../library'
 import { PictureContributions, type Contribution } from '../focus/contributing'
+import { useLabelBox } from '../label-box'
 import { ReadingDraws, type DrawState } from './reading-draws'
 import styles from './ReadingMode.module.css'
 
@@ -32,7 +34,7 @@ function useDraws(labels: number[]): { draws: ReadingDraws; state: DrawState } {
 }
 
 /** The blank start of what someone has done on a drawn picture: Reading Mode shows none of it, and the API decides. */
-const blankMine = { uploadedByMe: false, saved: false, flagged: false, myLabels: [], myReadings: [], liked: [], removalRequested: [] }
+const blankMine = { uploadedByMe: false, saved: false, flagged: false, myLabels: [], myReadings: [], liked: [], removalRequested: [], flaggedReadings: [] }
 
 /**
  * Writing on one side: the opened picture's steps (21's contributing.ts), with what's written naming the
@@ -47,7 +49,7 @@ function usePairedWrite(drawn: DrawnImage | undefined, other: number | undefined
       writeReading: (id: number, text: string) => readingModeApi.writeReading(id, text, other),
     }
     const made = new PictureContributions(drawn.image.id, drawn.cached, me, calls)
-    made.know(blankMine)
+    made.know({ ...blankMine, details: drawn.cached.picture })
     return made
   }, [drawn, other, me])
   useEffect(() => (steps === null ? undefined : () => steps.close()), [steps])
@@ -267,7 +269,8 @@ type WriteBoxProps = { image: LibraryImage; labels: string[]; write: PaneWrite; 
 /* The same controls as an opened picture: a hairline "add a label" field with a + square, then the reading composer.
    What's written here names the picture beside it, so the pair is recorded (pull request 22). */
 function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
-  const [label, setLabel] = useState('')
+  const box = useLabelBox()
+  const label = box.value
   const [suggestOpen, setSuggestOpen] = useState(false)
   const [hi, setHi] = useState(-1)
   const [draft, setDraft] = useState('')
@@ -285,7 +288,7 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
     setSending(true)
     const saved = await write.steps.addLabel(text)
     setSending(false)
-    if (saved) setLabel('')
+    if (saved) box.set('')
   }
 
   const leave = async () => {
@@ -306,7 +309,7 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       if (hi >= 0 && hits[hi]) {
-        setLabel(hits[hi])
+        box.set(hits[hi])
         setHi(-1)
         setSuggestOpen(false)
       } else void addLabel(label)
@@ -339,7 +342,7 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
               activeIndex={hi}
               onActiveChange={setHi}
               onPick={(t) => {
-                setLabel(t)
+                box.set(t)
                 setHi(-1)
                 setSuggestOpen(false)
               }}
@@ -348,11 +351,10 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
         )}
         <input
           value={label}
-          onChange={(e) => {
-            setLabel(e.target.value)
+          {...box.handlers(() => {
             setSuggestOpen(true)
             setHi(-1)
-          }}
+          })}
           placeholder="add a label"
           aria-label="add a label"
           spellCheck={false}
@@ -365,6 +367,11 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
           +
         </button>
       </div>
+      {box.refused && (
+        <p className={styles.refused} role="alert">
+          {labelTooLongMessage}
+        </p>
+      )}
       <textarea
         rows={3}
         value={draft}

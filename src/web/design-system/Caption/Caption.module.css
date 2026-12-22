@@ -5,6 +5,8 @@
   letter-spacing: var(--bi-track-sans);
   color: var(--bi-ink-mid);
   min-width: 0;
+  /* Anyone can change a title, so a long one with no spaces wraps rather than running over the rails. */
+  overflow-wrap: anywhere;
 }
 
 .ink {

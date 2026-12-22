@@ -2,6 +2,7 @@
 // Image addresses are built only by src/shared/images.ts, at the image host the answer names: with
 // none (a deployment or this machine without IMAGE_HOST), pictures have no address and show empty.
 import type { ActivityAnswer, ActivityKind } from '../shared/activity'
+import type { DetailChange, DetailField, PictureCaption } from '../shared/details'
 import { imageAddress, imageSrcSet, type ImageHost } from '../shared/images'
 import type {
   ArticleBlock as BlockAnswer,
@@ -106,6 +107,17 @@ export function toImage(picture: Picture | LabelledPicture | PictureDetails, hos
     location: 'location' in picture ? (picture.location ?? unknown) : '',
     href: 'link' in picture ? (picture.link ?? '') : '',
     labels: 'labels' in picture ? [...picture.labels] : [],
+  }
+}
+
+/** A picture's details as an opened picture's caption shows them. */
+export function captionOf(details: PictureCaption) {
+  return {
+    title: details.title ?? unknown,
+    date: details.year ?? unknown,
+    source: details.creator ?? unknown,
+    location: details.location ?? unknown,
+    href: details.link ?? '',
   }
 }
 
@@ -247,6 +259,10 @@ export type ActivityRow = {
   picture: number
   /** The label added, for a label's row: what a flag on the row is about. */
   label: number | null
+  /** The change to its details, for an edit's row: what a flag on the row is about. */
+  edit: number | null
+  /** The person looking may flag it: not their own change to the details. */
+  canFlag: boolean
   src: string
   title: string
   /** Creator, year and location. */
@@ -257,6 +273,14 @@ export type ActivityRow = {
   flagged: boolean
 }
 
+const detailNames: Readonly<Record<DetailField, string>> = { title: 'Title', creator: 'Creator', year: 'Year', location: 'Location', link: 'Link' }
+
+/** One field an edit changed, as "Year: 1987 → 1988". */
+function changeLine(change: DetailChange): string {
+  const empty = change.field === 'link' ? 'none' : unknown
+  return `${detailNames[change.field]}: ${change.from ?? empty} → ${change.to ?? empty}`
+}
+
 export function toActivityRows(answer: ActivityAnswer, now: number = Date.now()): ActivityRow[] {
   return answer.items.map((item) => {
     const image = toImage(item.picture, answer.imageHost)
@@ -265,10 +289,19 @@ export function toActivityRows(answer: ActivityAnswer, now: number = Date.now())
       kind: item.kind,
       picture: item.picture.id,
       label: item.label === null ? null : item.label.id,
+      edit: item.edit === null ? null : item.edit.id,
+      canFlag: item.edit === null || !item.mine,
       src: image.small,
       title: image.title,
       caption: [image.source, image.date, image.location].join(' ; '),
-      detail: item.label === null ? (item.labels.length > 0 ? ['Labels: ' + item.labels.join(' · ')] : []) : ['Label: ' + item.label.text],
+      detail:
+        item.edit !== null
+          ? item.edit.changes.map(changeLine)
+          : item.label === null
+            ? item.labels.length > 0
+              ? ['Labels: ' + item.labels.join(' · ')]
+              : []
+            : ['Label: ' + item.label.text],
       by: item.by,
       when: changedAgo(item.at, now),
       flagged: item.flagged,

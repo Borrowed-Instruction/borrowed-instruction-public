@@ -31,6 +31,7 @@ export function ActivityPage({ look, onExit, onOpen, onSeen }: ActivityPageProps
     detail: r.detail,
     by: r.by,
     flagged: r.flagged,
+    canFlag: r.canFlag,
     notice: notice === undefined ? undefined : <FeedbackLine text={notice.text} />,
     }
   })

@@ -231,8 +231,11 @@ describe('contributeApi', () => {
     await contributeApi.like(20, false, options)
     await contributeApi.save(7, true, options)
     await contributeApi.save(7, false, options)
-    await contributeApi.flag(7, undefined, 'Not a picture.', options)
-    await contributeApi.flag(7, 3, 'Rude.', options)
+    await contributeApi.flag(7, {}, 'Not a picture.', options)
+    await contributeApi.flag(7, { label: 3 }, 'Rude.', options)
+    await contributeApi.flag(7, { reading: 20 }, 'Rude.', options)
+    await contributeApi.flag(7, { edit: 5 }, 'Wrong year.', options)
+    await contributeApi.editDetails(7, { year: { value: '1988' }, link: { none: true } }, options)
     await contributeApi.deletePicture(7, options)
     expect(sent.map((s) => `${s.init.method} ${s.url.pathname} ${String(s.init.body ?? '')}`)).toEqual([
       'GET /api/me/images/7 ',
@@ -248,6 +251,9 @@ describe('contributeApi', () => {
       'DELETE /api/images/7/save {}',
       'POST /api/flags {"picture":7,"reason":"Not a picture."}',
       'POST /api/flags {"picture":7,"label":3,"reason":"Rude."}',
+      'POST /api/flags {"picture":7,"reading":20,"reason":"Rude."}',
+      'POST /api/flags {"picture":7,"edit":5,"reason":"Wrong year."}',
+      'PATCH /api/images/7 {"year":{"value":"1988"},"link":{"none":true}}',
       'DELETE /api/images/7 {}',
     ])
     for (const one of sent.slice(1)) expect(one.init.headers).toMatchObject({ 'Content-Type': 'application/json' })
@@ -256,7 +262,9 @@ describe('contributeApi', () => {
   it('puts only whole-number ids in addresses', () => {
     const { fetch } = fakeFetch(() => json({}))
     expect(() => contributeApi.deleteLabel(7, 0, { origin, fetch })).toThrow('That isn\'t an id.')
-    expect(() => contributeApi.flag(7, 1.5, 'x', { origin, fetch })).toThrow('That isn\'t an id.')
+    expect(() => contributeApi.flag(7, { label: 1.5 }, 'x', { origin, fetch })).toThrow('That isn\'t an id.')
+    expect(() => contributeApi.flag(7, { reading: -1 }, 'x', { origin, fetch })).toThrow('That isn\'t an id.')
+    expect(() => contributeApi.editDetails(0, {}, { origin, fetch })).toThrow('That isn\'t an id.')
     expect(() => contributeApi.like(-1, true, { origin, fetch })).toThrow('That isn\'t an id.')
   })
 })

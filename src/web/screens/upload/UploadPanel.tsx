@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { labelHint, labelTooLongMessage } from '../../../shared/labels'
 import { imageTypes, uploadLabelsMax, uploadMaxBytes } from '../../../shared/uploads'
 import { api } from '../../api'
 import {
@@ -17,6 +18,8 @@ import {
 } from '../../design-system'
 import { toOpened } from '../../library'
 import { useApi } from '../../useApi'
+import { captionRows } from '../caption-rows'
+import { useLabelBox } from '../label-box'
 import { addLabel, savedLabel, type CaptionDraft, type CaptionField, type Following } from './upload-flow'
 import { useUpload } from './useUpload'
 import styles from './upload.module.css'
@@ -30,14 +33,6 @@ type UploadPanelProps = {
   onOpen: (id: number) => void
 }
 
-/** The caption's four fields, in the prototype's order, with its placeholders. */
-const captionRows: ReadonlyArray<{ field: CaptionField; label: string; placeholder: string }> = [
-  { field: 'title', label: 'Title', placeholder: 'what the picture is called' },
-  { field: 'creator', label: 'Creator', placeholder: 'who made it — artist, photographer or publication' },
-  { field: 'year', label: 'Year', placeholder: String(new Date().getFullYear()) },
-  { field: 'location', label: 'Location', placeholder: 'where it was taken or found' },
-]
-
 const megabytes = Math.floor(uploadMaxBytes / (1024 * 1024))
 
 /** When a field opens, without the numbers: a placeholder until Justin words it (2026-12-13). */
@@ -50,7 +45,8 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
   const id = useId()
   const upload = useUpload()
   const { stage, caption, labels } = upload
-  const [typed, setTyped] = useState('')
+  const box = useLabelBox()
+  const typed = box.value
   const [suggesting, setSuggesting] = useState(false)
   const [active, setActive] = useState(-1)
   const [labelProblem, setLabelProblem] = useState<string | null>(null)
@@ -66,7 +62,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
       return
     }
     upload.setLabels(added.labels)
-    setTyped('')
+    box.set('')
     setActive(-1)
     setLabelProblem(null)
   }
@@ -87,7 +83,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
       event.preventDefault()
       const hit = active >= 0 ? hits[active] : undefined
       if (hit !== undefined) {
-        setTyped(hit)
+        box.set(hit)
         setActive(-1)
         setSuggesting(false)
       } else {
@@ -178,8 +174,8 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
         label="Labels"
         htmlFor={`${id}-label`}
         action={<span className={styles.count}>{`${labels.length} of ${uploadLabelsMax}`}</span>}
-        note={labelProblem ?? `Each label is a visual field. ${fieldHint} A sentence keeps up to 20 words and is shown by its initials.`}
-        problem={labelProblem !== null}
+        note={labelProblem ?? (box.refused ? labelTooLongMessage : `Each label is a visual field. ${fieldHint} ${labelHint}`)}
+        problem={labelProblem !== null || box.refused}
       >
         {labels.length > 0 && (
           <div className={styles.chips}>
@@ -205,16 +201,15 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
             value={typed}
             disabled={full}
             maxLength={200}
-            placeholder={full ? `${uploadLabelsMax} is the limit` : 'what is it about? a word or a sentence'}
+            placeholder={full ? `${uploadLabelsMax} is the limit` : 'what is it about? up to three words'}
             role="combobox"
             aria-expanded={hits.length > 0}
             aria-autocomplete="list"
-            onChange={(e) => {
-              setTyped(e.target.value)
+            {...box.handlers(() => {
               setSuggesting(true)
               setActive(-1)
               setLabelProblem(null)
-            }}
+            })}
             onFocus={() => setSuggesting(true)}
             onBlur={() => setSuggesting(false)}
             onKeyDown={onLabelKey}
@@ -226,7 +221,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
               activeIndex={active}
               onActiveChange={setActive}
               onPick={(label) => {
-                setTyped(label)
+                box.set(label)
                 setActive(-1)
                 setSuggesting(false)
               }}
@@ -244,7 +239,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
         onClick={() =>
           void upload.add().then((saved) => {
             if (!saved) return
-            setTyped('')
+            box.set('')
             setActive(-1)
             setLabelProblem(null)
           })

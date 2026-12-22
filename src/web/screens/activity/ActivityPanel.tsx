@@ -36,6 +36,7 @@ export function ActivityPanel({ look, onClose, onOpen, onViewAll, onSeen }: Acti
       by={r.by}
       when={r.when}
       flagged={r.flagged}
+      canFlag={r.canFlag}
       notice={notice === undefined ? undefined : <FeedbackLine text={notice.text} />}
       onOpen={() => onOpen(r.picture)}
       onFlag={(reason) => activity?.list.flag(r.key, reason) ?? Promise.resolve(false)}
