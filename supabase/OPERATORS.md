@@ -12,7 +12,7 @@ There are no moderators in v1 (decided 2026-11-09). Sahor and Justin act as the 
 Supabase's dashboard → the project → **SQL Editor** → a new query. Type one line and press **Run**. Each function answers in a sentence, or refuses with a plain message and changes nothing.
 
 ## Finding what to act on
-Open flags, oldest first (a flag names a picture, `image`, or a label on a picture, `image_label`):
+Open flags, oldest first (a flag names a picture, `image`; a label on a picture, `image_label`; a reading, `reading`; or a change to a picture's details, `image_edit`):
 ```sql
 select id, target_type, target_id, reason, created_at from public.reports where status = 'open' order by created_at;
 ```
@@ -25,6 +25,11 @@ A picture, and the labels and readings on it:
 select id, status, legal_hold, author_deleted_at, title, uploaded_by from public.images where id = 12;
 select il.id, l.text, il.status, il.added_by from public.image_labels il join public.labels l on l.id = il.label_id where il.image_id = 12;
 select id, text, status, author_id from public.readings where image_id = 12;
+```
+A change to a picture's details, and all of a picture's changes:
+```sql
+select id, image_id, edited_by, by_operator, changes, hidden, created_at from public.image_edits where id = 31;
+select id, edited_by, by_operator, changes, hidden, created_at from public.image_edits where image_id = 12 order by id;
 ```
 Uploads that were refused because they matched a blocked file (`evidence_key` is set when the file was kept in the evidence bucket, under `tmp/` and that key):
 ```sql
@@ -54,6 +59,8 @@ Replace the numbers, the reason and the name. `category` is one of `copyright`, 
 | Hide or restore a label everywhere | `select ops.hide_label(5, 'reason', 'sahor');` / `select ops.restore_label(5, 'reason', 'sahor');` |
 | Hide or restore one label on one picture | `select ops.hide_label_on_picture(40, 'reason', 'sahor');` / `select ops.restore_label_on_picture(40, 'reason', 'sahor');` |
 | Hide or restore a reading | `select ops.hide_reading(7, 'reason', 'sahor');` / `select ops.restore_reading(7, 'reason', 'sahor');` |
+| Put back what a change to a picture's details replaced (only the fields nobody has changed since), and hide that change | `select ops.revert_picture_edit(31, 'reason', 'sahor');` |
+| Take a change out of Activity, or bring it back (the picture keeps its details either way) | `select ops.hide_picture_edit(31, 'reason', 'sahor');` / `select ops.restore_picture_edit(31, 'reason', 'sahor');` |
 | Lift one blocked hash | `select ops.lift_blocked_hash(3, 'reason', 'sahor');` |
 | Close a flag (`dismissed` or `actioned`) | `select ops.close_flag(9, 'dismissed', 'reason', 'sahor');` |
 | Close a removal request (`declined` or `done`) | `select ops.close_removal_request(4, 'done', 'reason', 'sahor');` |
@@ -62,6 +69,14 @@ Replace the numbers, the reason and the name. `category` is one of `copyright`, 
 | After editing an article in the dashboard: clear the article lists, Home, and that article (cached for an hour otherwise) | `select ops.delete_cached(array['articles', 'article:3'], 'edited an article', 'sahor');` |
 
 **Which tags the cached pages carry** (the read routes, `src/server/routes/library.ts`): `image:<id>` on an opened picture, and on an article or list that names it; `label:<id>` on a search and an opened picture showing that label; `home` on Home, the label list and a search that found nothing or a waiting label; `articles` on Home and the articles; `article:<id>` on one article; `field` on every search; `labels` on the label list. Taking something out of view clears its tags by itself. Everyday changes, such as a new label or reading, show once the cached page runs out: a minute for a picture or a search, five for Home and the label list, an hour for articles.
+
+## A change to the details that nobody should see
+A change's old and new text stay in Activity, which everyone signed in reads. So:
+1. `select ops.revert_picture_edit(31, 'reason', 'sahor');` puts the old value back and hides that change.
+2. The same text can show in later changes, as what they replaced. List them and hide each one that shows it: `select id, changes from public.image_edits where image_id = 12 and not hidden order by id;`
+
+## A reading someone flagged
+It stays up until you run `ops.hide_reading`. If its author deletes it first, BI keeps its text until you close the flag.
 
 ## Child safety
 - **A blocked upload that matches a child-safety hash is itself a report to deal with.** The upload is refused, its file is kept in the evidence bucket, and the query above lists it with who sent it and from where. Don't open the file. Report it as legal advice directs.
