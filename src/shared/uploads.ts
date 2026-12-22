@@ -2,6 +2,7 @@
 // secret. The API checks every value again, and the database once more.
 import { z } from 'zod'
 import { imageTypes, type ImageType, type Limits, type Refusal } from '../../processor/src/contract.js'
+import { labelIsTooLong, labelTooLongMessage } from './labels.js'
 import { labelToSave } from './normaliser.js'
 
 export { imageTypes, type ImageType }
@@ -105,7 +106,7 @@ const wholeCharacters = (text: string) =>
   })
 
 /** Text that can be saved: no control characters, and no broken ones. */
-const savable = (text: string) => noControl(text) && wholeCharacters(text)
+export const savable = (text: string) => noControl(text) && wholeCharacters(text)
 
 /** The first `most` characters, never cutting a pair in two. */
 const clip = (text: string, most: number) => [...text].slice(0, most).join('')
@@ -149,6 +150,8 @@ export function labelToAdd(raw: string): { readonly label: UploadLabel } | { rea
   if (!noControl(shown)) return { problem: 'A label can\'t contain control characters.' }
   if (!wholeCharacters(shown)) return { problem: 'A label has a broken character in it. Type it again.' }
   if (shown.includes('/')) return { problem: `"${clip(shown, 60)}": a label can't contain "/".` }
+  // Three words at most: refused whole, never cut to three, which would save another label.
+  if (labelIsTooLong(shown)) return { problem: labelTooLongMessage }
   const text = labelToSave(shown)
   if (text === '') return { problem: `"${clip(shown, 60)}" has no words BI can keep.` }
   if (text.length > 100) return { problem: `"${clip(shown, 60)}…" is too long for a label.` }

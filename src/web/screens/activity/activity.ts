@@ -2,7 +2,7 @@
 // pages of 50 for the history page; marking them seen once they've shown; and flagging a row. The API
 // and the database decide everything; this only shows their answers.
 import type { ActivityAnswer, ActivitySeenAnswer } from '../../../shared/activity'
-import { reasonToSave, type FlagAnswer } from '../../../shared/contributing'
+import { reasonToSave, type FlagAnswer, type FlagTarget } from '../../../shared/contributing'
 import { toActivityRows, type ActivityRow } from '../../library'
 import { inWords } from '../focus/contributing'
 
@@ -10,7 +10,7 @@ import { inWords } from '../focus/contributing'
 export type ActivityCalls = {
   activity(before: string | null, limit: 20 | 50): Promise<ActivityAnswer>
   seen(until: string): Promise<ActivitySeenAnswer>
-  flag(picture: number, label: number | undefined, reason: string): Promise<FlagAnswer>
+  flag(picture: number, what: FlagTarget, reason: string): Promise<FlagAnswer>
 }
 
 /** A line under a row: what happened to a flag. */
@@ -108,25 +108,26 @@ export class ActivityList {
   }
 
   /**
-   * Flags a row: the picture, for an upload; the label on it, for a label's row. Resolves true once it's
-   * saved; the row then says Flagged.
+   * Flags a row: the picture, for an upload; the label on it, for a label's row; the change to its
+   * details, for an edit's. Resolves true once it's saved; the row then says Flagged.
    */
   async flag(key: string, reason: string): Promise<boolean> {
     const row = this.current.rows.find((one) => one.key === key)
-    if (row === undefined || row.flagged) return false
+    if (row === undefined || row.flagged || !row.canFlag) return false
     const checked = reasonToSave(reason)
     if ('problem' in checked) {
       this.notice(key, { text: checked.problem, failed: true })
       return false
     }
     try {
-      await this.calls.flag(row.picture, row.label ?? undefined, checked.text)
+      const what: FlagTarget = row.edit !== null ? { edit: row.edit } : row.label !== null ? { label: row.label } : {}
+      await this.calls.flag(row.picture, what, checked.text)
     } catch (error) {
       this.notice(key, { text: inWords(error), failed: true })
       return false
     }
     // The same picture, or the same label on it, may show in more than one row.
-    const same = (one: ActivityRow) => one.picture === row.picture && one.label === row.label
+    const same = (one: ActivityRow) => one.picture === row.picture && one.label === row.label && one.edit === row.edit
     this.set({ rows: this.current.rows.map((one) => (same(one) ? { ...one, flagged: true } : one)) })
     this.notice(key, { text: 'Flagged. The moderators will look at it.', failed: false })
     return true

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { labelHint, labelTooLongMessage } from '../../../shared/labels'
 import type { PictureAnswer } from '../../../shared/library'
 import { api } from '../../api'
 import {
@@ -19,10 +20,12 @@ import {
   TagButton,
   type MenuItem,
 } from '../../design-system'
-import { timeAgo, toOpened, type OpenedImage } from '../../library'
+import { captionOf, timeAgo, toOpened, type OpenedImage } from '../../library'
 import { useApi } from '../../useApi'
+import { useLabelBox } from '../label-box'
 import type { Contribution, PictureContributions, ShownLabel, ShownReading, Spot } from './contributing'
 import { arrowStep } from './browse'
+import { DetailsForm } from './DetailsForm'
 import styles from './ImageFocus.module.css'
 import { useContributions } from './useContributions'
 
@@ -46,14 +49,17 @@ type ImageFocusProps = {
   raised?: boolean
 }
 
-type Mode = 'flag' | 'edit' | 'delete' | null
+/** What's open under the caption, or in the labels ('edit' is Edit labels). */
+type Mode = 'flag' | 'edit' | 'details' | 'delete' | null
 
 const signedOutLabels = (answer: PictureAnswer): ShownLabel[] => answer.labels.map((label) => ({ ...label, mine: false, requested: false }))
-const signedOutReadings = (answer: PictureAnswer): ShownReading[] => answer.readings.map((reading) => ({ ...reading, mine: false, liked: false }))
+const signedOutReadings = (answer: PictureAnswer): ShownReading[] =>
+  answer.readings.map((reading) => ({ ...reading, mine: false, liked: false, flagged: false }))
 
 /** The opened image, over a white veil: its labels at the left, the picture and its details in the centre, its readings at the right.
     Both rails run from the picture's top to its caption's bottom, and scroll inside that. Someone signed in can add labels and readings, like, save,
-    flag, ask for a label to come off, and delete what they added; someone signed out is asked to log in. */
+    change the picture's details, flag it or a reading on it, ask for a label to come off, and delete what they added; someone signed out is asked to
+    log in. */
 export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClose, onStep, onJump, onRequireAccount, raised = false }: ImageFocusProps) {
   const { image } = opened
   const contributions = useContributions(image.id, answer, me)
@@ -61,6 +67,8 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
   const state = contributions?.state ?? null
   const [mode, setMode] = useState<Mode>(null)
   const [menu, setMenu] = useState(false)
+  /* The reading whose Flag box is open. */
+  const [flagging, setFlagging] = useState<number | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   /* A reading or label typed and not sent yet: ← and → would lose it. */
   const unsent = useRef({ reading: false, label: false })
@@ -78,7 +86,8 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') {
-        const step = onStep ? arrowStep(e, menu || mode !== null || unsent.current.reading || unsent.current.label) : 0
+        const busy = menu || mode !== null || flagging !== null || unsent.current.reading || unsent.current.label
+        const step = onStep ? arrowStep(e, busy) : 0
         if (step !== 0 && onStep) {
           e.preventDefault()
           onStep(step)
@@ -86,12 +95,13 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
         return
       }
       if (menu) setMenu(false)
+      else if (flagging !== null) setFlagging(null)
       else if (mode !== null) setMode(null)
       else onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, onStep, menu, mode])
+  }, [onClose, onStep, menu, mode, flagging])
 
   useEffect(() => {
     if (!menu) return
@@ -109,6 +119,8 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
 
   const labels = state?.labels ?? signedOutLabels(answer)
   const readings = state?.readings ?? signedOutReadings(answer)
+  // The details as last seen: a change made here shows before the cached answer has it.
+  const caption = state ? captionOf(state.details) : image
   // The picture's shape sets its size in the container (ImageFocus.module.css).
   const shape = { '--ratio': image.ratio > 0 ? image.ratio : 1 } as CSSProperties
   // When the picture was opened: readings say how long ago they were written from then.
@@ -121,13 +133,45 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
     ? [
         ...(state.uploadedByMe ? [] : [{ label: 'Flag', onClick: () => choose('flag') }]),
         { label: 'Edit labels', onClick: () => choose('edit') },
+        { label: 'Edit details', onClick: () => choose('details') },
         ...(state.uploadedByMe ? [{ label: 'Delete', onClick: () => choose('delete') }] : []),
       ]
     : []
   function choose(next: Mode) {
     setMenu(false)
+    setFlagging(null)
     steps?.quiet()
     setMode(next)
+  }
+
+  /** The reading's ☰: Delete on your own, Flag on someone else's. */
+  function readingMenu(reading: ShownReading): MenuItem[] | undefined {
+    if (!steps || !state?.known) return undefined
+    if (reading.mine) return [{ label: 'Delete', onClick: () => void steps.deleteReading(reading.id) }]
+    if (reading.flagged) return [{ label: 'Flagged', onClick: () => steps.alreadyFlagged(reading.id) }]
+    return [
+      {
+        label: 'Flag',
+        onClick: () => {
+          setMode(null)
+          steps.quiet()
+          setFlagging(reading.id)
+        },
+      },
+    ]
+  }
+
+  /** Under a reading: what happened, and its Flag box while open. */
+  function readingNotice(reading: ShownReading): ReactNode {
+    const said = line(`reading:${reading.id}`)
+    const box = steps && flagging === reading.id && !reading.flagged
+    if (!box) return said
+    return (
+      <>
+        {said}
+        <ReadingFlag onSend={(reason) => steps.flagReading(reading.id, reason)} onDone={() => setFlagging(null)} />
+      </>
+    )
   }
 
   return (
@@ -171,14 +215,14 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
               src={image.src}
               srcSet={image.srcSet || undefined}
               sizes={image.srcSet ? '58vw' : undefined}
-              alt={image.title}
+              alt={caption.title}
               draggable={false}
               onClick={onClose}
               className={styles.image}
             />
           </div>
           <div className={styles.captionRow}>
-            <Caption title={image.title} date={image.date} location={image.location} source={image.source} href={image.href} />
+            <Caption title={caption.title} date={caption.date} location={caption.location} source={caption.source} href={caption.href} />
             <div className={styles.actions}>
               <SaveButton saved={state?.saved ?? false} onClick={steps ? () => void steps.toggleSave() : onRequireAccount} />
               <div ref={menuRef} className={styles.menuWrap}>
@@ -200,7 +244,14 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
           </div>
           {steps && state && (
             <div className={styles.forms}>
-              <PictureForms mode={mode} state={state} steps={steps} feedback={line('picture')} onDone={() => setMode(null)} />
+              <PictureForms
+                mode={mode}
+                state={state}
+                steps={steps}
+                feedback={line('picture')}
+                detailsFeedback={line('details')}
+                onDone={() => setMode(null)}
+              />
             </div>
           )}
 
@@ -219,8 +270,8 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
                   pinned={r.pinned}
                   onLike={!steps ? onRequireAccount : r.mine || state?.uploadedByMe ? undefined : () => void steps.toggleLike(r.id)}
                   onMenu={steps ? undefined : onRequireAccount}
-                  menu={steps && r.mine ? [{ label: 'Delete', onClick: () => void steps.deleteReading(r.id) }] : undefined}
-                  notice={line(`reading:${r.id}`)}
+                  menu={readingMenu(r)}
+                  notice={readingNotice(r)}
                 />
               ))}
             </div>
@@ -323,7 +374,8 @@ type LabelAdderProps = {
 
 /** "add a label", with suggestions from the labels in use, and the line that says what happened. */
 function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: LabelAdderProps) {
-  const [typed, setTyped] = useState('')
+  const box = useLabelBox()
+  const typed = box.value
   const [suggesting, setSuggesting] = useState(false)
   const [active, setActive] = useState(-1)
   const [sending, setSending] = useState(false)
@@ -337,7 +389,7 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
     void steps.addLabel(text).then((added) => {
       setSending(false)
       if (!added) return
-      setTyped('')
+      box.set('')
       setActive(-1)
     })
   }
@@ -358,7 +410,7 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
       event.preventDefault()
       const hit = active >= 0 ? hits[active] : undefined
       if (hit !== undefined) {
-        setTyped(hit)
+        box.set(hit)
         setActive(-1)
         setSuggesting(false)
       } else {
@@ -378,7 +430,7 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
             activeIndex={active}
             onActiveChange={setActive}
             onPick={(label) => {
-              setTyped(label)
+              box.set(label)
               setActive(-1)
               setSuggesting(false)
             }}
@@ -394,11 +446,10 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
           role="combobox"
           aria-expanded={hits.length > 0}
           aria-autocomplete="list"
-          onChange={(e) => {
-            setTyped(e.target.value)
+          {...box.handlers(() => {
             setSuggesting(true)
             setActive(-1)
-          }}
+          })}
           onFocus={() => setSuggesting(true)}
           onBlur={() => setSuggesting(false)}
           onKeyDown={onKey}
@@ -414,7 +465,13 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
           +
         </button>
       </div>
-      <p className={`${styles.note} ${styles.labelHint}`}>A label goes online at once and every curator sees it. A sentence is shown by its initials.</p>
+      {/* The refusal takes the hint's place, in the same space, so the box doesn't move as people type. */}
+      <p className={`${styles.note} ${styles.labelHint} ${styles.stacked}`}>
+        <span className={box.refused ? styles.unseen : undefined}>{`A label goes online at once and every curator sees it. ${labelHint}`}</span>
+        <span className={styles.refused} aria-live="polite">
+          {box.refused ? labelTooLongMessage : ''}
+        </span>
+      </p>
     </form>
   )
 }
@@ -424,11 +481,33 @@ type PictureFormsProps = {
   state: Contribution
   steps: PictureContributions
   feedback: ReactNode
+  /** Why the details weren't saved: shown inside Edit details. */
+  detailsFeedback: ReactNode
   onDone: () => void
 }
 
-/** Under the caption: the feedback line, Flag's reason box, and Delete's warning. */
-function PictureForms({ mode, state, steps, feedback, onDone }: PictureFormsProps) {
+/** The reason box under a reading someone else wrote. */
+function ReadingFlag({ onSend, onDone }: { onSend: (reason: string) => Promise<boolean>; onDone: () => void }) {
+  const [reason, setReason] = useState('')
+  const [sending, setSending] = useState(false)
+  return (
+    <FlagNote
+      value={reason}
+      onChange={setReason}
+      sending={sending}
+      onSubmit={() => {
+        setSending(true)
+        void onSend(reason).then((flagged) => {
+          setSending(false)
+          if (flagged) onDone()
+        })
+      }}
+    />
+  )
+}
+
+/** Under the caption: the feedback line, Flag's reason box, Edit details and Delete's warning. */
+function PictureForms({ mode, state, steps, feedback, detailsFeedback, onDone }: PictureFormsProps) {
   const [reason, setReason] = useState('')
   const [sending, setSending] = useState(false)
 
@@ -456,6 +535,11 @@ function PictureForms({ mode, state, steps, feedback, onDone }: PictureFormsProp
             />
           </div>
         ))}
+      {mode === 'details' && (
+        <div className={styles.under}>
+          <DetailsForm details={state.details} onSave={(change) => steps.editDetails(change)} onDone={onDone} feedback={detailsFeedback} />
+        </div>
+      )}
       {mode === 'delete' && (
         <div className={`${styles.under} ${styles.warning}`} role="alert">
           <p className={styles.warningText}>

@@ -19,6 +19,7 @@ import type {
 } from '../../src/shared/library.js'
 import { readRouteExamples } from '../api/read-route-examples.js'
 import {
+  addOldLongLabel,
   addPerson,
   addPicture,
   closeBiAppLogin,
@@ -66,7 +67,11 @@ let p1: string, p2: string, p3: string, p4: string, p5: string, p6: string
 const ids: Record<string, number> = {}
 
 async function addLabel(text: string, on: readonly [picture: string, by: TestPerson][]): Promise<number> {
-  await owner.query('insert into public.labels (text) values ($1) on conflict (text) do nothing', [text])
+  // Only a label that isn't there is inserted, so one saved before the three-word limit is left alone.
+  await owner.query(
+    'insert into public.labels (text) select $1 where not exists (select 1 from public.labels where text = $1)',
+    [text],
+  )
   const { rows } = await owner.query<{ id: string }>('select id from public.labels where text = $1', [text])
   const id = Number(rows[0]!.id)
   labelTexts.push(text)
@@ -107,6 +112,9 @@ beforeAll(async () => {
   ids.a = await addLabel(fieldA, [[p1, a], [p2, c], [p3, b]])
   ids.b = await addLabel(fieldB, [[p4, a], [p5, c], [p6, b]])
   ids.w = await addLabel(waiting, [[p1, a]])
+  // Sentences can't be added any more (pull request 26), but search still finds one saved before.
+  await addOldLongLabel(owner, sentenceOne)
+  await addOldLongLabel(owner, sentenceTwo)
   ids.s1 = await addLabel(sentenceOne, [[p2, a]])
   ids.s2 = await addLabel(sentenceTwo, [[p2, a]])
   await owner.query('insert into public.label_aliases (alias, label_id) values ($1, $2)', [alias, ids.a])

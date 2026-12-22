@@ -3,14 +3,15 @@
 // when saving it fails. The API and the database decide everything; this only shows their answers.
 //
 // The picture's cached answer is what everyone sees, up to a minute old. GET /api/me/images/:id says
-// what this person has done on it, so their own labels and readings show before the cached answer has
-// them, and each write's answer updates what's shown.
+// what this person has done on it, and its details now, so their own labels and readings and a change
+// to its details show before the cached answer has them, and each write's answer updates what's shown.
 import {
   readingToSave,
   reasonToSave,
   type AddLabelAnswer,
   type DeletedAnswer,
   type FlagAnswer,
+  type FlagTarget,
   type LikeAnswer,
   type MyPictureAnswer,
   type ReadingAnswer,
@@ -18,6 +19,7 @@ import {
   type RestoredAnswer,
   type SaveAnswer,
 } from '../../../shared/contributing'
+import { detailMessages, detailsToSave, type EditDetailsAnswer, type EditDetailsInput, type PictureCaption } from '../../../shared/details'
 import type { LabelInUse, PictureAnswer, Reading } from '../../../shared/library'
 import { labelToAdd } from '../../../shared/uploads'
 import { ApiError } from '../../api'
@@ -36,18 +38,19 @@ export type ContributeCalls = {
   restoreReading(reading: number): Promise<RestoredAnswer>
   like(reading: number, liked: boolean): Promise<LikeAnswer>
   save(id: number, saved: boolean): Promise<SaveAnswer>
-  flag(picture: number, label: number | undefined, reason: string): Promise<FlagAnswer>
+  flag(picture: number, what: FlagTarget, reason: string): Promise<FlagAnswer>
+  editDetails(id: number, change: EditDetailsInput): Promise<EditDetailsAnswer>
   deletePicture(id: number): Promise<DeletedAnswer>
 }
 
 /** A label as this person sees it on the picture: theirs, or one they've asked to come off. */
 export type ShownLabel = LabelInUse & { readonly mine: boolean; readonly requested: boolean }
 
-/** A reading as this person sees it: theirs, and whether they like it. */
-export type ShownReading = Reading & { readonly mine: boolean; readonly liked: boolean }
+/** A reading as this person sees it: theirs, whether they like it, and whether they've flagged it. */
+export type ShownReading = Reading & { readonly mine: boolean; readonly liked: boolean; readonly flagged: boolean }
 
-/** Where a feedback line shows: beside what caused it. */
-export type Spot = 'label' | 'picture' | 'composer' | 'thread' | `reading:${number}`
+/** Where a feedback line shows: beside what caused it. 'details' is beside Save in Edit details. */
+export type Spot = 'label' | 'picture' | 'details' | 'composer' | 'thread' | `reading:${number}`
 
 export type Feedback = {
   /** Changes with each line, so a screen can tell one from the next. */
@@ -69,6 +72,8 @@ export type Contribution = {
   readonly flagged: boolean
   readonly labels: readonly ShownLabel[]
   readonly readings: readonly ShownReading[]
+  /** Its details, as this person last saw them. */
+  readonly details: PictureCaption
   readonly feedback: Feedback | null
   /** They deleted it: the picture closes. */
   readonly deleted: boolean
@@ -138,7 +143,8 @@ export class PictureContributions {
       saved: false,
       flagged: false,
       labels: cached.labels.map((label) => ({ ...label, mine: false, requested: false })),
-      readings: cached.readings.map((reading) => ({ ...reading, mine: false, liked: false })),
+      readings: cached.readings.map((reading) => ({ ...reading, mine: false, liked: false, flagged: false })),
+      details: cached.picture,
       feedback: null,
       deleted: false,
     }
@@ -194,6 +200,7 @@ export class PictureContributions {
     const requested = new Set(mine.removalRequested)
     const myReadings = new Set(mine.myReadings.map((reading) => reading.id))
     const liked = new Set(mine.liked)
+    const flagged = new Set(mine.flaggedReadings)
     const labels: ShownLabel[] = this.current.labels.map((label) => ({ ...label, mine: myLabels.has(label.id), requested: requested.has(label.id) }))
     for (const label of mine.myLabels) {
       if (!labels.some((shown) => shown.id === label.id)) labels.push({ ...label, mine: true, requested: false })
@@ -201,9 +208,9 @@ export class PictureContributions {
     // A reading of theirs that the cached answer still has, but they've deleted, isn't shown.
     const readings: ShownReading[] = this.current.readings
       .filter((reading) => myReadings.has(reading.id) || reading.author !== this.me)
-      .map((reading) => ({ ...reading, mine: myReadings.has(reading.id), liked: liked.has(reading.id) }))
+      .map((reading) => ({ ...reading, mine: myReadings.has(reading.id), liked: liked.has(reading.id), flagged: flagged.has(reading.id) }))
     for (const reading of mine.myReadings) {
-      if (!readings.some((shown) => shown.id === reading.id)) readings.push({ ...reading, mine: true, liked: false })
+      if (!readings.some((shown) => shown.id === reading.id)) readings.push({ ...reading, mine: true, liked: false, flagged: false })
     }
     this.set({
       known: true,
@@ -212,6 +219,7 @@ export class PictureContributions {
       flagged: mine.flagged,
       labels: labels.sort(byText),
       readings,
+      details: mine.details,
     })
   }
 
@@ -329,7 +337,8 @@ export class PictureContributions {
       return false
     }
     const reading = answer.reading
-    this.set({ readings: [...this.current.readings.filter((shown) => shown.id !== reading.id), { ...reading, mine: true, liked: false }] })
+    const own = { ...reading, mine: true, liked: false, flagged: false }
+    this.set({ readings: [...this.current.readings.filter((shown) => shown.id !== reading.id), own] })
     this.say('composer', 'Left.', {
       undo: async () => {
         try {
@@ -426,13 +435,66 @@ export class PictureContributions {
       return false
     }
     try {
-      await this.calls.flag(this.picture, undefined, checked.text)
+      await this.calls.flag(this.picture, {}, checked.text)
     } catch (error) {
       this.say('picture', inWords(error))
       return false
     }
     this.set({ flagged: true })
     this.say('picture', 'Flagged. The moderators will look at it.')
+    return true
+  }
+
+  /** Flags someone else's reading, with why. Only this person sees that they did. */
+  async flagReading(reading: number, reason: string): Promise<boolean> {
+    const shown = this.current.readings.find((one) => one.id === reading)
+    if (!this.current.known || shown === undefined || shown.mine) return false
+    const at = `reading:${reading}` as const
+    if (shown.flagged) {
+      this.say(at, 'You’ve flagged this already.')
+      return false
+    }
+    const checked = reasonToSave(reason)
+    if ('problem' in checked) {
+      this.say(at, checked.problem)
+      return false
+    }
+    try {
+      await this.calls.flag(this.picture, { reading }, checked.text)
+    } catch (error) {
+      this.say(at, inWords(error))
+      return false
+    }
+    this.set({ readings: this.current.readings.map((one) => (one.id === reading ? { ...one, flagged: true } : one)) })
+    this.say(at, 'Flagged. The moderators will look at it.')
+    return true
+  }
+
+  /** Says again that a reading is flagged, when they pick Flag on one they've flagged. */
+  alreadyFlagged(reading: number): void {
+    this.say(`reading:${reading}`, 'You’ve flagged this already.')
+  }
+
+  /** Changes the picture's details: only the fields given. Anyone signed in may. */
+  async editDetails(change: EditDetailsInput): Promise<boolean> {
+    if (!this.current.known || this.pending.has('details')) return false
+    const checked = detailsToSave(change)
+    if ('problem' in checked) {
+      this.say('details', checked.problem)
+      return false
+    }
+    this.pending.add('details')
+    try {
+      const answer = await this.calls.editDetails(this.picture, change)
+      this.set({ details: answer.details })
+    } catch (error) {
+      // The API's own words, or a plain line when it couldn't be reached or failed.
+      this.say('details', error instanceof ApiError && error.status < 500 ? error.message : detailMessages.failed)
+      return false
+    } finally {
+      this.pending.delete('details')
+    }
+    this.say('picture', detailMessages.saved)
     return true
   }
 

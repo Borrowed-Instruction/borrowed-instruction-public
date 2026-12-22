@@ -2,7 +2,7 @@
 // image address.
 import { describe, expect, it } from 'vitest'
 import { imageAddress, imageFolder, imageHosts, imageSrcSet, isImageHost } from '../../src/shared/images.js'
-import { normaliserVersion } from '../../src/shared/normaliser.js'
+import { labelToSave, normaliserVersion } from '../../src/shared/normaliser.js'
 import {
   completeUploadInput,
   fileType,
@@ -111,7 +111,17 @@ describe('labels given with an upload', () => {
         { text: 'film poster', raw: 'Film Poster' },
       ],
     })
-    expect(normaliserVersion).toBe(2)
+    expect(normaliserVersion).toBe(3)
+  })
+
+  it('save a curly apostrophe inside a word as a plain one, so it stays one word', () => {
+    expect(labelsForUpload(['women’s red dress', 'd’Orsay', '‘red’'])).toEqual({
+      labels: [
+        { text: 'women\'s red dress', raw: 'women’s red dress' },
+        { text: 'd\'orsay', raw: 'd’Orsay' },
+        { text: 'red', raw: '‘red’' },
+      ],
+    })
   })
 
   it('are never spelling-corrected into another word: what was typed is kept, lowercased', () => {
@@ -136,11 +146,29 @@ describe('labels given with an upload', () => {
     expect(['glasses', 'news', 'canvas', 'blues'].map(saved)).toEqual(['glasses', 'news', 'canvas', 'blues'])
   })
 
-  it('keep at most 20 words, and pass text in Chinese, Japanese or Korean through', () => {
-    const many = Array.from({ length: 25 }, (_, at) => `w${at}`).join(' ')
-    const answer = labelsForUpload([many])
-    expect('labels' in answer && answer.labels[0]?.text.split(' ')).toHaveLength(20)
+  it('keep a word rather than a dash or apostrophe on its own, and pass text in Chinese, Japanese or Korean through', () => {
+    expect(labelsForUpload(['red - dress', "' hat"])).toEqual({
+      labels: [{ text: 'red dress', raw: 'red - dress' }, { text: 'hat', raw: "' hat" }],
+    })
     expect(labelsForUpload(['日本の  写真'])).toEqual({ labels: [{ text: '日本の 写真', raw: '日本の  写真' }] })
+    // The normaliser's own limit stays as it was; the three-word rule is checked before it.
+    expect(labelToSave(Array.from({ length: 25 }, (_, at) => `w${at}`).join(' ')).split(' ')).toHaveLength(20)
+  })
+
+  it('are three words at most, refused whole rather than cut', () => {
+    const refused = { problem: 'Labels should be only three words.' }
+    expect(labelsForUpload(['a very red dress'])).toEqual(refused)
+    expect(labelsForUpload(['bedroom', 'one two three four'])).toEqual(refused)
+    for (const typed of ['dress', 'red dress', 'a red dress', 'a red dress (from the back of the wardrobe)']) {
+      expect(labelsForUpload([typed]), typed).toHaveProperty('labels')
+    }
+    // A dash or an underscore separates words, as a space does.
+    expect(labelsForUpload(['well-known door'])).toHaveProperty('labels')
+    expect(labelsForUpload(['well-known red door'])).toEqual(refused)
+    expect(labelsForUpload(['the_red_dress_back'])).toEqual(refused)
+    // Without spaces, twelve characters.
+    expect(labelsForUpload(['一二三四五六七八九十甲乙'])).toHaveProperty('labels')
+    expect(labelsForUpload(['一二三四五六七八九十甲乙丙'])).toEqual(refused)
   })
 
   it('name the problem with a label that can\'t be saved', () => {

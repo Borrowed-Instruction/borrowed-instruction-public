@@ -164,6 +164,7 @@ describe('every route', () => {
       ['PUT', `/api/images/${image}/save`],
       ['DELETE', `/api/images/${image}/save`],
       ['POST', '/api/flags', { picture: Number(image), reason: 'Wrong.' }],
+      ['PATCH', `/api/images/${image}`, { title: { value: 'Mine' } }],
       ['DELETE', `/api/images/${image}`],
     ]
     for (const [method, path, body] of calls) {
@@ -318,6 +319,17 @@ describe('adding a label', () => {
   })
 })
 
+describe('a label of more than three words', () => {
+  it('is refused in words, whole, and none of it is saved', async () => {
+    const me = await curator()
+    const image = await picture(me.person)
+    const response = await send('POST', `/api/images/${image}/labels`, me.cookie, { text: 'a very red dress' })
+    expect(response.status).toBe(400)
+    expect(await errorOf(response)).toBe('Labels should be only three words.')
+    expect(await count('select count(*) as n from public.image_labels where image_id = $1', [image])).toBe(0)
+  })
+})
+
 describe('deleting your own label, and asking for someone else\'s to come off', () => {
   it('deletes only your own', async () => {
     const me = await curator()
@@ -465,6 +477,130 @@ describe('saves and flags', () => {
     ])
     expect((await send('POST', '/api/flags', me.cookie, { picture: Number(image), label: 999999994, reason: 'Gone.' })).status).toBe(404)
     expect((await send('POST', '/api/flags', me.cookie, { picture: Number(image), reason: ' \n ' })).status).toBe(400)
+  })
+})
+
+describe('changing a picture\'s details', () => {
+  const change = (image: string, cookie: string, body: unknown) => send('PATCH', `/api/images/${image}`, cookie, body)
+
+  it('changes only what was sent, for anyone signed in, and answers the details as everyone sees them', async () => {
+    const me = await curator()
+    const image = await picture((await curator()).person)
+    await owner.query(`update public.images set title = 'Old', creator = 'Ada', unknown = '{location}' where id = $1`, [image])
+    const answer = await change(image, me.cookie, {
+      title: { unknown: true },
+      year: { value: ' 1988 ' },
+      link: { value: 'https://example.com/where' },
+    })
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get('Cache-Control')).toBe('private, no-store')
+    const details = { title: null, creator: 'Ada', year: '1988', location: null, unknown: ['title', 'location'], link: 'https://example.com/where' }
+    expect(await answer.json()).toEqual({ details })
+    expect(((await (await read(`/api/me/images/${image}`, me.cookie)).json()) as MyPictureAnswer).details).toEqual(details)
+    const { rows } = await owner.query<{ changes: unknown }>('select changes from public.image_edits where image_id = $1', [image])
+    expect(rows).toEqual([
+      {
+        changes: {
+          title: { from: 'Old', to: null },
+          year: { from: null, to: '1988' },
+          link: { from: null, to: 'https://example.com/where' },
+        },
+      },
+    ])
+    expect(
+      await count(`select count(*) as n from public.outbox where kind = 'delete_cached' and status = 'pending' and payload -> 'tags' ? $1`, [
+        `image:${image}`,
+      ]),
+    ).toBe(1)
+
+    // Sending what's there already changes nothing, and answers the same.
+    expect(await (await change(image, me.cookie, { year: { value: '1988' } })).json()).toEqual({ details })
+    expect(await count('select count(*) as n from public.image_edits where image_id = $1', [image])).toBe(1)
+
+    await change(image, me.cookie, { link: { none: true } })
+    expect(((await (await read(`/api/me/images/${image}`, me.cookie)).json()) as MyPictureAnswer).details.link).toBeNull()
+  })
+
+  it('refuses what can\'t be saved, in words, and saves none of it', async () => {
+    const me = await curator()
+    const image = await picture(me.person)
+    const refused: [unknown, string][] = [
+      [{ title: { value: 'x'.repeat(301) } }, 'Keep this to 300 characters or fewer.'],
+      [{ creator: { value: 'x'.repeat(301) } }, 'Keep this to 300 characters or fewer.'],
+      [{ year: { value: '1'.repeat(61) } }, 'Keep this to 60 characters or fewer.'],
+      [{ link: { value: 'javascript:alert(1)' } }, 'The link must start with http:// or https://.'],
+      [{ link: { value: 'https://' } }, 'The link must start with http:// or https://.'],
+      [{ link: { value: `https://example.com/${'a'.repeat(2000)}` } }, 'That link is too long.'],
+      [{ location: { value: 'a\u0007b' } }, 'That has a character BI can\'t keep. Remove it and try again.'],
+      [{ title: { value: '  ' } }, 'Give the title, creator, year and location, or mark each unknown.'],
+      // A label list isn't a detail, and a field is one thing or the other.
+      [{ labels: ['x'] }, ''],
+      [{ title: { value: 'x', unknown: true } }, ''],
+      [{ link: { unknown: true } }, ''],
+      [{ title: 'x' }, ''],
+    ]
+    for (const [body, message] of refused) {
+      const response = await change(image, me.cookie, body)
+      expect(response.status, JSON.stringify(body).slice(0, 60)).toBe(400)
+      if (message !== '') expect(await errorOf(response)).toBe(message)
+    }
+    expect(await count('select count(*) as n from public.image_edits where image_id = $1', [image])).toBe(0)
+  })
+
+  it('says gone for a picture nobody may change, and keeps to the day\'s limit', async () => {
+    const me = await curator()
+    const other = await curator()
+    for (const options of [{ status: 'hidden' as const }, { legalHold: true }]) {
+      const image = await picture(other.person, options)
+      const response = await change(image, me.cookie, { title: { value: 'New' } })
+      expect(response.status).toBe(404)
+      expect(await errorOf(response)).toBe('That isn\'t there any more.')
+    }
+    const image = await picture(other.person)
+    await useUp(me.person, 'edit', '1 day', 20)
+    const response = await change(image, me.cookie, { title: { value: 'New' } })
+    expect(response.status).toBe(429)
+    expect(await errorOf(response)).toBe('That\'s as many changes as you can save today. Try again tomorrow.')
+  })
+})
+
+describe('flagging a reading or a change to the details', () => {
+  it('flags one on that picture that isn\'t your own, once', async () => {
+    const me = await curator()
+    const other = await curator()
+    const image = await picture(other.person)
+    const elsewhere = await picture(other.person)
+    const theirs = await readingBy(other.person, image)
+    const mine = await readingBy(me.person, image)
+    const onElsewhere = await readingBy(other.person, elsewhere)
+    await send('PATCH', `/api/images/${image}`, other.cookie, { year: { value: '1990' } })
+    await send('PATCH', `/api/images/${image}`, me.cookie, { year: { value: '1991' } })
+    const { rows: edits } = await owner.query<{ id: string }>('select id from public.image_edits where image_id = $1 order by id', [image])
+    const [theirEdit, myEdit] = edits.map((row) => Number(row.id)) as [number, number]
+
+    const flag = (body: Record<string, unknown>) =>
+      send('POST', '/api/flags', me.cookie, { picture: Number(image), reason: 'Wrong.', ...body })
+    for (let i = 0; i < 2; i += 1) {
+      expect((await flag({ reading: Number(theirs) })).status).toBe(200)
+      expect((await flag({ edit: theirEdit })).status).toBe(200)
+    }
+    for (const body of [{ reading: Number(mine) }, { reading: Number(onElsewhere) }, { edit: myEdit }, { edit: 999999994 }]) {
+      const response = await flag(body)
+      expect(response.status, JSON.stringify(body)).toBe(404)
+      expect(await errorOf(response)).toBe('That isn\'t there any more.')
+    }
+    expect((await flag({ reading: Number(theirs), edit: theirEdit })).status).toBe(400)
+    const { rows } = await owner.query<{ target_type: string; target_id: string }>(
+      'select target_type, target_id from public.reports where reporter_id = $1 order by target_type',
+      [me.person.userId],
+    )
+    expect(rows).toEqual([
+      { target_type: 'image_edit', target_id: String(theirEdit) },
+      { target_type: 'reading', target_id: theirs },
+    ])
+    const after = (await (await read(`/api/me/images/${image}`, me.cookie)).json()) as MyPictureAnswer
+    expect(after.flaggedReadings).toEqual([Number(theirs)])
+    expect(after.flagged).toBe(false)
   })
 })
 

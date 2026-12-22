@@ -14,6 +14,7 @@ import type {
   AddLabelAnswer,
   DeletedAnswer,
   FlagAnswer,
+  FlagTarget,
   LikeAnswer,
   MyPictureAnswer,
   ReadingAnswer,
@@ -22,6 +23,7 @@ import type {
   SaveAnswer,
 } from '../shared/contributing'
 import type { DefineResponse } from '../shared/definitions'
+import type { EditDetailsAnswer, EditDetailsInput } from '../shared/details'
 import type { MyFieldAnswer } from '../shared/my-field'
 import type { DrawAnswer } from '../shared/reading-mode'
 import {
@@ -249,14 +251,23 @@ export const contributeApi = {
     sendJson<LikeAnswer>(liked ? 'PUT' : 'DELETE', `/api/readings/${idPart(reading)}/like`, {}, options),
   save: (id: number, saved: boolean, options?: CallOptions) =>
     sendJson<SaveAnswer>(saved ? 'PUT' : 'DELETE', `/api/images/${idPart(id)}/save`, {}, options),
-  /** A picture, or a label on it, for Sahor and Justin to look at. */
-  flag: (picture: number, label: number | undefined, reason: string, options?: CallOptions) =>
+  /** A picture, or a label, reading or change on it, for Sahor and Justin to look at. */
+  flag: (picture: number, what: FlagTarget, reason: string, options?: CallOptions) =>
     sendJson<FlagAnswer>(
       'POST',
       '/api/flags',
-      { picture: Number(idPart(picture)), ...(label === undefined ? {} : { label: Number(idPart(label)) }), reason },
+      {
+        picture: Number(idPart(picture)),
+        ...(what.label === undefined ? {} : { label: Number(idPart(what.label)) }),
+        ...(what.reading === undefined ? {} : { reading: Number(idPart(what.reading)) }),
+        ...(what.edit === undefined ? {} : { edit: Number(idPart(what.edit)) }),
+        reason,
+      },
       options,
     ),
+  /** A picture's details: only the fields that changed. */
+  editDetails: (id: number, change: EditDetailsInput, options?: CallOptions) =>
+    sendJson<EditDetailsAnswer>('PATCH', `/api/images/${idPart(id)}`, change, options),
   /** The caller's own picture, for good, with everything on it. */
   deletePicture: (id: number, options?: CallOptions) => sendJson<DeletedAnswer>('DELETE', `/api/images/${idPart(id)}`, {}, options),
 }

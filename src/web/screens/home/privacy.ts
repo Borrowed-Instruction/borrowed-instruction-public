@@ -26,6 +26,7 @@ export const PRIVACY: { lead: string[]; sections: GuideSection[] } = {
           heading: 'What you add',
           paras: [
             'The pictures, labels and readings you add are public, under your username. Likes are shown only as counts. Your saves, your flags and your requests to remove a label are seen only by you and by the people who run BI.',
+            'Anyone signed in can change a picture’s title, creator, year, location and link. BI keeps each change, with what was there before and after, and shows it with your username to people who are signed in.',
           ],
         },
         {
@@ -65,7 +66,8 @@ export const PRIVACY: { lead: string[]; sections: GuideSection[] } = {
       num: '04',
       label: 'Deleting, and contact',
       intro: [
-        'You can delete your own pictures, labels and readings at any time. Deleted things can stay in the database’s backups for about a week.',
+        'You can delete your own pictures, labels and readings at any time. Deleted things can stay in the database’s backups for about a week. A label or reading that has been flagged is kept out of view until the flag has been looked at.',
+        'Changes you make to a picture’s details stay in its history. If your account is deleted, they stay there without your name.',
         `To have your account deleted, or to ask what BI holds about you, write to ${contactAddresses.hello}. To report a picture that breaks the law or your rights, write to ${contactAddresses.takedowns}.`,
         'If the law requires BI to keep something, BI keeps it out of view for as long as required. BI also keeps a record of each picture taken out of view, and why.',
       ],

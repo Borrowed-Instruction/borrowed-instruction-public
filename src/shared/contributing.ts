@@ -2,6 +2,7 @@
 // what people write, and what each route answers. The browser checks first, so people can fix what
 // they typed; the API checks again, and the database again.
 import { z } from 'zod'
+import type { PictureCaption } from './details.js'
 import type { LabelInUse, Reading } from './library.js'
 
 /** The longest reading, in characters: the database's reading_max_chars setting (a test keeps the two equal). */
@@ -35,8 +36,23 @@ export const readingInput = z.object({ text: z.string().min(1).max(10_000), pair
 /** A reason as typed: for a flag, or a request for a label to come off. The API checks it (reasonToSave). */
 export const reasonInput = z.object({ reason: z.string().min(1).max(2_000) }).strict()
 
-/** POST /api/flags: a picture, or a label on a picture, and why. Readings can't be flagged in v1. */
-export const flagInput = z.object({ picture: idNumber, label: idNumber.optional(), reason: z.string().min(1).max(2_000) }).strict()
+/** What to flag on a picture: at most one of these, or the picture itself. */
+export type FlagTarget = { readonly label?: number; readonly reading?: number; readonly edit?: number }
+
+/**
+ * POST /api/flags: why, and what: a picture, or one thing on it (a label, a reading, or a change to its
+ * details).
+ */
+export const flagInput = z
+  .object({
+    picture: idNumber,
+    label: idNumber.optional(),
+    reading: idNumber.optional(),
+    edit: idNumber.optional(),
+    reason: z.string().min(1).max(2_000),
+  })
+  .strict()
+  .refine((input) => [input.label, input.reading, input.edit].filter((id) => id !== undefined).length <= 1, 'Flag one thing at a time.')
 
 /** A write with nothing to say: PUT and DELETE send an empty JSON object. */
 export const emptyInput = z.object({}).strict()
@@ -89,6 +105,10 @@ export type MyPictureAnswer = {
   readonly liked: number[]
   /** The labels on it they've asked to come off, still waiting for an answer. */
   readonly removalRequested: number[]
+  /** The readings on it they have an open flag on. */
+  readonly flaggedReadings: number[]
+  /** Its details now, so a change made a moment ago shows before the cached answer has it. */
+  readonly details: PictureCaption
 }
 
 /**

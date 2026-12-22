@@ -215,14 +215,12 @@ describe('flags', () => {
     expect(await errorCodeOf(db.asUser(ada, flag('image', shown)))).toBe('23505')
   })
 
-  it('can\'t flag a reading, what can\'t be seen, or set a category or status, and a visitor can\'t flag', async () => {
+  it('can\'t flag what can\'t be seen, or set a category or status, and a visitor can\'t flag', async () => {
     const uploader = await person()
     const ada = await person()
     const hidden = await picture(uploader, { status: 'hidden' })
     const shown = await picture(uploader)
-    const reading = await readingBy(uploader, shown)
     expect(await errorCodeOf(db.asUser(ada, flag('image', hidden)))).toBe(permissionDenied)
-    expect(await errorCodeOf(db.asUser(ada, flag('reading', reading)))).toBe(permissionDenied)
     expect(await errorCodeOf(db.asUser(ada, flag('image', '999999999')))).toBe(permissionDenied)
     expect(await errorCodeOf(db.asUser(ada, flag('label', shown)))).toBe(permissionDenied)
     for (const query of [
@@ -323,10 +321,12 @@ describe('Activity', () => {
     const shown = await picture(uploader)
     await link(shown, await label(), uploader, 'upload')
     const added = await link(shown, await label(), ada, 'reading_mode')
-    expect(await db.asAnonCached(feed(shown))).toEqual([
+    expect(await db.asUser(ada, feed(shown))).toEqual([
       { kind: 'upload', image_label_id: null, done_by: uploader.userId },
       { kind: 'label', image_label_id: added, done_by: ada.userId },
     ])
+    // Activity is for signed-in people only, changes to details included (pull request 26).
+    expect(await errorCodeOf(db.asAnonCached(feed(shown)))).toBe(permissionDenied)
   })
 
   it('can\'t be dodged by saying a label was given while uploading: only the upload\'s own step says so', async () => {
@@ -350,9 +350,9 @@ describe('Activity', () => {
     const labelId = await label()
     await link(shown, labelId, ada)
     await owner.query(`update public.labels set status = 'hidden' where id = $1`, [labelId])
-    expect((await db.asAnonCached(feed(shown))).map((row) => row.kind)).toEqual(['upload'])
+    expect((await db.asUser(ada, feed(shown))).map((row) => row.kind)).toEqual(['upload'])
     await owner.query(`update public.images set status = 'hidden' where id = $1`, [shown])
-    expect(await db.asAnonCached(feed(shown))).toEqual([])
+    expect(await db.asUser(ada, feed(shown))).toEqual([])
     expect(await db.asUser(await person(), feed(shown))).toEqual([])
   })
 

@@ -1,11 +1,12 @@
 // Contributing on an opened picture (pull request 21): labels, readings, likes, saves, flags, asking
-// for a label to come off, and deleting your own picture. Every route is for someone signed in, runs
-// as them (db.asUser), and is never cached. The database decides what each person may do and keeps
-// every limit; these routes check the input, and turn the database's refusals into answers.
+// for a label to come off, changing its details (pull request 26), and deleting your own picture. Every
+// route is for someone signed in, runs as them (db.asUser), and is never cached. The database decides
+// what each person may do and keeps every limit; these routes check the input, and turn the database's
+// refusals into answers.
 //
 // Your own changes show at once, from each answer, and after a reload from GET /api/me/images/:id.
-// Other people see them when the picture's cached answer runs out (a minute); a deletion, and a
-// reading's Undo, also queue clearing it.
+// Other people see them when the picture's cached answer runs out (a minute); a deletion, a reading's
+// Undo and a change to its details also queue clearing it.
 import {
   addLabelInput,
   emptyInput,
@@ -26,6 +27,7 @@ import {
   type RestoredAnswer,
   type SaveAnswer,
 } from '../../shared/contributing.js'
+import { detailMessages, detailsToSave, editDetailsInput, type EditDetailsAnswer } from '../../shared/details.js'
 import { pictureParams } from '../../shared/library.js'
 import { labelToAdd } from '../../shared/uploads.js'
 import {
@@ -34,8 +36,10 @@ import {
   deleteMyLabel,
   deleteMyPicture,
   deleteMyReading,
+  editDetails,
   flag,
   myPicture,
+  pictureCaption,
   restoreMyReading,
   setLike,
   setSaved,
@@ -59,9 +63,9 @@ export function tryAgainIn(windowEnd: unknown, now = Date.now()): string {
 
 /**
  * Runs a write, turning the database's refusals into answers. Its own messages are never passed on:
- * each refusal gets the words here. Exported for its tests.
+ * each refusal gets the words here, and past a limit, when to try again. Exported for its tests.
  */
-export async function inWords<T>(overLimit: string, work: () => Promise<T>): Promise<T> {
+export async function inWords<T>(overLimit: string, work: () => Promise<T>, tryAgain = tryAgainIn): Promise<T> {
   try {
     return await work()
   } catch (error) {
@@ -69,7 +73,7 @@ export async function inWords<T>(overLimit: string, work: () => Promise<T>): Pro
     const code = (error as { code?: unknown }).code
     switch (code) {
       case 'BI429':
-        throw new ApiError(429, `${overLimit} ${tryAgainIn((error as { detail?: unknown }).detail)}`)
+        throw new ApiError(429, `${overLimit} ${tryAgain((error as { detail?: unknown }).detail)}`.trim())
       case '42501':
         throw new ApiError(403, 'You can\'t do that right now.')
       // The picture went while this was being saved.
@@ -247,7 +251,35 @@ export const savePictureRoute = saveRoute('PUT')
 /** Takes it out again. */
 export const unsavePictureRoute = saveRoute('DELETE')
 
-/** Flags a picture, or a label on one, for Sahor and Justin, with a reason. */
+/**
+ * Changes a picture's details, for anyone signed in (Sahor, 2026-12-21). Only the fields sent change,
+ * and the change is kept in the picture's history. Answers the details as everyone will see them.
+ */
+export const editDetailsRoute = defineRoute({
+  method: 'PATCH',
+  path: '/api/images/:id',
+  caller: 'curator',
+  params: pictureParams,
+  input: editDetailsInput,
+  handler: async ({ params, input, db }): Promise<EditDetailsAnswer> => {
+    const checked = detailsToSave(input)
+    if ('problem' in checked) throw new ApiError(400, checked.problem)
+    return inWords(
+      detailMessages.limit,
+      () =>
+        db.asUser(async (tx) => {
+          if ((await editDetails(tx, params.id, checked.change)) === 'gone') throw new ApiError(404, gone)
+          const details = await pictureCaption(tx, params.id)
+          if (details === null) throw new ApiError(404, gone)
+          return { details }
+        }),
+      // The message already says when.
+      () => '',
+    )
+  },
+})
+
+/** Flags a picture, or a label, reading or change on one, for Sahor and Justin, with a reason. */
 export const flagRoute = defineRoute({
   method: 'POST',
   path: '/api/flags',
@@ -257,7 +289,7 @@ export const flagRoute = defineRoute({
     const reason = reasonToSave(input.reason)
     if ('problem' in reason) throw new ApiError(400, reason.problem)
     const flagged = await inWords('That\'s as many flags as you can raise today.', () =>
-      db.asUser((tx) => flag(tx, input.picture, input.label, reason.text)),
+      db.asUser((tx) => flag(tx, input.picture, input, reason.text)),
     )
     if (!flagged) throw new ApiError(404, gone)
     return { flagged: true }

@@ -37,13 +37,23 @@ const cached: PictureAnswer = {
   readings: [reading(10, 'ochre4', { likes: 2 }), reading(11, 'mei27'), reading(12, 'mei27')],
 } as unknown as PictureAnswer
 
-const nobodysYet: MyPictureAnswer = { uploadedByMe: false, saved: false, flagged: false, myLabels: [], myReadings: [], liked: [], removalRequested: [] }
+const nobodysYet: MyPictureAnswer = {
+  uploadedByMe: false,
+  saved: false,
+  flagged: false,
+  myLabels: [],
+  myReadings: [],
+  liked: [],
+  removalRequested: [],
+  flaggedReadings: [],
+  details: { title: 'A room', year: null, creator: null, location: null, unknown: [], link: null },
+}
 
 /** Stand-in calls: each answers as told, and notes what was called. */
 function standIns(answers: Partial<ContributeAnswers> = {}) {
   const made: string[] = []
   const answer = <T>(name: string, fallback: () => T) => async (...args: unknown[]): Promise<T> => {
-    made.push([name, ...args].join(' '))
+    made.push([name, ...args.map((arg) => (typeof arg === 'object' ? JSON.stringify(arg) : arg))].join(' '))
     const given = (answers as Record<string, ((...a: unknown[]) => unknown) | undefined>)[name]
     return (given ? given(...args) : fallback()) as T
   }
@@ -58,6 +68,7 @@ function standIns(answers: Partial<ContributeAnswers> = {}) {
     like: answer('like', () => ({ liked: true, likes: 3 })),
     save: answer('save', () => ({ saved: true })),
     flag: answer('flag', () => ({ flagged: true as const })),
+    editDetails: answer('editDetails', () => ({ details: { ...nobodysYet.details, year: '1988' } })),
     deletePicture: answer('deletePicture', () => ({ deleted: true as const })),
   }
   return { calls, made }
@@ -124,6 +135,9 @@ describe('before what they did has loaded', () => {
 describe('what they did', () => {
   it('marks their labels, readings, likes, save, flag and requests, and adds what the cached answer hasn\'t got yet', async () => {
     const { steps } = await opened({
+      ...nobodysYet,
+      flaggedReadings: [10],
+      details: { ...nobodysYet.details, title: 'A new name' },
       uploadedByMe: false,
       saved: true,
       flagged: true,
@@ -140,11 +154,13 @@ describe('what they did', () => {
       ['window', false, true],
     ])
     // 12 is theirs, but they've deleted it: the cached answer hasn't caught up.
-    expect(state.readings.map((r) => [r.id, r.mine, r.liked])).toEqual([
-      [10, false, true],
-      [11, true, false],
-      [13, true, false],
+    expect(state.readings.map((r) => [r.id, r.mine, r.liked, r.flagged])).toEqual([
+      [10, false, true, true],
+      [11, true, false, false],
+      [13, true, false, false],
     ])
+    // Their details now, over the cached answer's.
+    expect(state.details.title).toBe('A new name')
   })
 })
 
@@ -329,7 +345,7 @@ describe('flagging and deleting the picture', () => {
     const { steps, made } = await opened()
     expect(await steps.flag('  ')).toBe(false)
     expect(await steps.flag('Not a picture.')).toBe(true)
-    expect(made).toEqual(['flag 7  Not a picture.'])
+    expect(made).toEqual(['flag 7 {} Not a picture.'])
     expect(steps.state.flagged).toBe(true)
     expect(steps.state.feedback).toMatchObject({ at: 'picture', text: 'Flagged. The moderators will look at it.', undo: false })
     const own = await opened({ ...nobodysYet, uploadedByMe: true })
@@ -364,5 +380,67 @@ describe('the feedback line', () => {
     expect(made.at(-1)).toBe('deleteReading 20')
     // The label's UNDO went with its line.
     expect(made.filter((call) => call.startsWith('deleteLabel'))).toEqual([])
+  })
+})
+
+describe('flagging a reading', () => {
+  it('flags someone else\'s, once, and says it\'s flagged after', async () => {
+    const { steps, made } = await opened()
+    expect(await steps.flagReading(10, '  ')).toBe(false)
+    expect(await steps.flagReading(10, 'Unkind.')).toBe(true)
+    expect(made).toEqual(['flag 7 {"reading":10} Unkind.'])
+    expect(steps.state.readings.find((r) => r.id === 10)?.flagged).toBe(true)
+    expect(steps.state.feedback).toMatchObject({ at: 'reading:10', text: 'Flagged. The moderators will look at it.' })
+    // The picture itself isn't flagged, and the likes don't move.
+    expect(steps.state.flagged).toBe(false)
+    expect(steps.state.readings.find((r) => r.id === 10)?.likes).toBe(2)
+
+    expect(await steps.flagReading(10, 'Again.')).toBe(false)
+    expect(steps.state.feedback?.text).toBe('You’ve flagged this already.')
+    steps.alreadyFlagged(10)
+    expect(steps.state.feedback?.text).toBe('You’ve flagged this already.')
+    expect(made).toHaveLength(1)
+  })
+
+  it('never flags their own, and says why one wasn\'t saved', async () => {
+    const mine = { ...nobodysYet, myReadings: [reading(11, 'mei27')] }
+    const { steps, made } = await opened(mine, { flag: refused(429, 'That\'s as many flags as you can raise today.') })
+    expect(await steps.flagReading(11, 'Mine.')).toBe(false)
+    expect(made).toEqual([])
+    expect(await steps.flagReading(10, 'Unkind.')).toBe(false)
+    expect(steps.state.feedback?.text).toBe('That\'s as many flags as you can raise today.')
+    expect(steps.state.readings.find((r) => r.id === 10)?.flagged).toBe(false)
+  })
+})
+
+describe('changing the details', () => {
+  it('sends only what changed, shows the answer at once, and says it\'s saved', async () => {
+    const { steps, made } = await opened()
+    expect(await steps.editDetails({ year: { value: '1988' } })).toBe(true)
+    expect(made).toEqual(['editDetails 7 {"year":{"value":"1988"}}'])
+    expect(steps.state.details.year).toBe('1988')
+    expect(steps.state.feedback).toMatchObject({ at: 'picture', text: 'Details saved.' })
+  })
+
+  it('says what\'s wrong before sending', async () => {
+    const { steps, made } = await opened()
+    expect(await steps.editDetails({ link: { value: 'javascript:alert(1)' } })).toBe(false)
+    expect(steps.state.feedback).toMatchObject({ at: 'details', text: 'The link must start with http:// or https://.' })
+    expect(await steps.editDetails({ title: { value: 'x'.repeat(301) } })).toBe(false)
+    expect(steps.state.feedback?.text).toBe('Keep this to 300 characters or fewer.')
+    expect(made).toEqual([])
+  })
+
+  it('passes on the API\'s words, or says it couldn\'t be saved', async () => {
+    const gone = await opened(nobodysYet, { editDetails: refused(404, 'That isn\'t there any more.') })
+    expect(await gone.steps.editDetails({ year: { value: '1988' } })).toBe(false)
+    expect(gone.steps.state.feedback?.text).toBe('That isn\'t there any more.')
+    expect(gone.steps.state.details.year).toBeNull()
+
+    for (const failure of [refused(500, 'Something went wrong. Reference: abc'), () => Promise.reject(new TypeError('offline'))]) {
+      const { steps } = await opened(nobodysYet, { editDetails: failure })
+      expect(await steps.editDetails({ year: { value: '1988' } })).toBe(false)
+      expect(steps.state.feedback?.text).toBe('This couldn\'t be saved. Try again in a moment.')
+    }
   })
 })

@@ -28,7 +28,9 @@ const item = (n: number, changes: Partial<ActivityItem> = {}): ActivityItem =>
     picture: { ...details(n), title: `Picture ${n}` },
     label: null,
     labels: ['room', 'window'],
+    edit: null,
     by: 'mei27',
+    mine: false,
     at: '2026-12-12T11:58:00.000Z',
     flagged: false,
     ...changes,
@@ -80,6 +82,35 @@ describe('Activity rows', () => {
     expect(uploadRow?.src).toBe(`https://${host}/w1/${key}/320.webp`)
   })
 
+  it('show each detail before and after, with no Flag on your own change and no name for a gone account', () => {
+    const edit = (id: number, changes: Partial<ActivityItem>) =>
+      item(id, {
+        kind: 'edit',
+        place: `1765540000000000-edit-${id}`,
+        labels: [],
+        edit: {
+          id,
+          changes: [
+            { field: 'year', from: '1987', to: '1988' },
+            { field: 'title', from: null, to: 'A room' },
+            { field: 'link', from: 'https://example.com/', to: null },
+          ],
+        },
+        ...changes,
+      })
+    const [theirs, mine, gone] = toActivityRows({ imageHost: host, items: [edit(1, {}), edit(2, { mine: true }), edit(3, { by: '' })], next: null }, now)
+    expect(theirs).toMatchObject({
+      kind: 'edit',
+      edit: 1,
+      label: null,
+      canFlag: true,
+      by: 'mei27',
+      detail: ['Year: 1987 → 1988', 'Title: Unknown → A room', 'Link: https://example.com/ → none'],
+    })
+    expect(mine?.canFlag).toBe(false)
+    expect(gone).toMatchObject({ by: '', canFlag: true })
+  })
+
   it('say when as people say it', () => {
     expect(changedAgo('2026-12-12T11:59:40.000Z', now)).toBe('just now')
     expect(changedAgo('2026-12-12T09:00:00.000Z', now)).toBe('3 hours ago')
@@ -99,8 +130,8 @@ function activityCalls(pages: ActivityAnswer[], changes: Partial<ActivityCalls> 
       made.push(`seen ${until}`)
       return { seen: true }
     },
-    flag: async (picture, label, reason) => {
-      made.push(`flag ${picture} ${label} ${reason}`)
+    flag: async (picture, what, reason) => {
+      made.push(`flag ${picture} ${JSON.stringify(what)} ${reason}`)
       return { flagged: true }
     },
     ...changes,
@@ -168,12 +199,24 @@ describe('a look at Activity', () => {
     await list.load()
     expect(await list.flag(labelled.place, 'Wrong label.')).toBe(true)
     expect(await list.flag(item(2).place, 'Not right.')).toBe(true)
-    expect(made).toContain('flag 1 9 Wrong label.')
-    expect(made).toContain('flag 2 undefined Not right.')
+    expect(made).toContain('flag 1 {"label":9} Wrong label.')
+    expect(made).toContain('flag 2 {} Not right.')
     // The same picture in another row says Flagged too, and isn't flagged again.
     expect(list.state.rows.map((row) => row.flagged)).toEqual([true, true, true])
     expect(await list.flag('1765530000000000-upload-2', 'Again.')).toBe(false)
     expect(list.state.notices[item(2).place]).toEqual({ text: 'Flagged. The moderators will look at it.', failed: false })
+  })
+
+  it('flags a change to the details by its own id, apart from the picture\'s other rows', async () => {
+    const change = (id: number, extra: Partial<ActivityItem> = {}) =>
+      item(1, { kind: 'edit', place: `1765540000000000-edit-${id}`, edit: { id, changes: [] }, ...extra })
+    const { calls, made } = activityCalls([{ imageHost: host, items: [change(5), change(6, { mine: true }), item(1)], next: null }])
+    const list = new ActivityList(calls, 20, () => now)
+    await list.load()
+    expect(await list.flag('1765540000000000-edit-6', 'Mine.')).toBe(false)
+    expect(await list.flag('1765540000000000-edit-5', 'Wrong year.')).toBe(true)
+    expect(made).toContain('flag 1 {"edit":5} Wrong year.')
+    expect(list.state.rows.map((row) => row.flagged)).toEqual([true, false, false])
   })
 
   it('says why a flag wasn\'t saved', async () => {

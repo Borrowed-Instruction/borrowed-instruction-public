@@ -15,11 +15,13 @@ export type ReviewRowProps = {
   caption: string
   /** What changed: the label added, or an upload's labels. */
   detail: readonly string[]
-  /** Who did it: their username. */
+  /** Who did it: their username, or '' for someone whose account is gone. */
   by: string
   /** When, as people say it. */
   when: string
   flagged: boolean
+  /** Without it, there's no Flag: the person's own change to a picture's details. */
+  canFlag?: boolean
   onOpen: () => void
   /** Sends a flag with its reason. Resolves true once it's saved, so the reason box closes. */
   onFlag: (reason: string) => Promise<boolean>
@@ -28,7 +30,7 @@ export type ReviewRowProps = {
 }
 
 /** One change in the Activity panel, as in the prototype. Already live; Flag sits top right and sends a reason. */
-export function ReviewRow({ kind, src, title, caption, detail, by, when, flagged, onOpen, onFlag, notice }: ReviewRowProps) {
+export function ReviewRow({ kind, src, title, caption, detail, by, when, flagged, canFlag = true, onOpen, onFlag, notice }: ReviewRowProps) {
   const [noting, setNoting] = useState(false)
   const [reason, setReason] = useState('')
   const [sending, setSending] = useState(false)
@@ -52,7 +54,7 @@ export function ReviewRow({ kind, src, title, caption, detail, by, when, flagged
           <img src={src || undefined} alt="" className={styles.thumb} />
         </button>
         <div className={styles.body}>
-          <p className={styles.meta}>{[activityKindWords[kind], `by ${by}`, when].filter(Boolean).join(' · ')}</p>
+          <p className={styles.meta}>{[activityKindWords[kind], by && `by ${by}`, when].filter(Boolean).join(' · ')}</p>
           <h3 className={styles.title}>{title}</h3>
           <p className={styles.caption}>
             {caption}
@@ -64,18 +66,20 @@ export function ReviewRow({ kind, src, title, caption, detail, by, when, flagged
             ))}
           </p>
         </div>
-        <Button
-          size="sm"
-          variant={flagged || noting ? 'primary' : 'secondary'}
-          aria-pressed={flagged || noting}
-          aria-disabled={flagged}
-          onClick={() => {
-            if (!flagged) setNoting((open) => !open)
-          }}
-          className={flagged ? styles.flagged : undefined}
-        >
-          {flagged ? 'Flagged' : 'Flag'}
-        </Button>
+        {canFlag && (
+          <Button
+            size="sm"
+            variant={flagged || noting ? 'primary' : 'secondary'}
+            aria-pressed={flagged || noting}
+            aria-disabled={flagged}
+            onClick={() => {
+              if (!flagged) setNoting((open) => !open)
+            }}
+            className={flagged ? styles.flagged : undefined}
+          >
+            {flagged ? 'Flagged' : 'Flag'}
+          </Button>
+        )}
       </div>
       {notice && <div className={styles.under}>{notice}</div>}
       {noting && !flagged && (

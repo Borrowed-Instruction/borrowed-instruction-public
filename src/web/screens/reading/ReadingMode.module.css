@@ -215,6 +215,16 @@
   padding: 0 var(--bi-space-8);
 }
 
+/* What the label box just refused. */
+.refused {
+  margin: var(--bi-space-4) 0 0;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-loose);
+  color: var(--bi-ink);
+}
+
 .draft {
   display: block;
   width: 100%;

@@ -283,6 +283,39 @@
   max-width: 420px;
 }
 
+.details {
+  max-width: 420px;
+}
+
+.detailsNote {
+  margin-bottom: var(--bi-space-10);
+}
+
+.optional {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-micro);
+  color: var(--bi-ink-mid);
+}
+
+/* The label box's hint, and in its place what was just refused, in black as other problems are. */
+.stacked {
+  display: grid;
+}
+
+.stacked > * {
+  grid-area: 1 / 1;
+}
+
+.unseen {
+  visibility: hidden;
+}
+
+.refused {
+  color: var(--bi-ink);
+}
+
 .warning {
   max-width: 420px;
   border: 1px solid var(--bi-ink);

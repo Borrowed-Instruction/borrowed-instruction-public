@@ -76,6 +76,7 @@ export async function removePeople(owner: pg.Client, people: readonly TestPerson
   await owner.query('delete from public.reports where reporter_id = any($1::uuid[])', [ids])
   await owner.query('delete from public.label_removal_requests where requested_by = any($1::uuid[])', [ids])
   await owner.query('delete from public.activity_reads where user_id = any($1::uuid[])', [ids])
+  await owner.query('delete from public.image_edits where edited_by = any($1::uuid[])', [ids])
   await owner.query('delete from public.reading_mode_draws where user_id = any($1::uuid[])', [ids])
   await owner.query('delete from public.pair_events where written_by = any($1::uuid[])', [ids])
   await owner.query('delete from public.saves where user_id = any($1::uuid[])', [ids])
@@ -127,6 +128,22 @@ export async function removePictures(owner: pg.Client, ids: readonly string[]): 
     await owner.query('delete from public.image_files where image_id = any($1::bigint[])', [ids])
     await owner.query('delete from public.images where id = any($1::bigint[])', [ids])
     await owner.query('commit')
+  } catch (error) {
+    await owner.query('rollback')
+    throw error
+  }
+}
+
+// A label of four words or more, as one saved before labels were limited to three (pull request 26)
+// still is: added with the trigger off, inside one transaction, so no other session sees it off.
+export async function addOldLongLabel(owner: pg.Client, text: string): Promise<string> {
+  await owner.query('begin')
+  try {
+    await owner.query('alter table public.labels disable trigger bi_refuse_long_label')
+    const { rows } = await owner.query<{ id: string }>('insert into public.labels (text) values ($1) returning id', [text])
+    await owner.query('alter table public.labels enable trigger bi_refuse_long_label')
+    await owner.query('commit')
+    return rows[0]!.id
   } catch (error) {
     await owner.query('rollback')
     throw error

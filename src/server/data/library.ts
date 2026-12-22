@@ -10,6 +10,7 @@ import {
   type PictureDetails,
   type Reading,
 } from '../../shared/library.js'
+import type { PictureCaption } from '../../shared/details.js'
 import { searchForms } from '../../shared/normaliser.js'
 import { sql, type Row, type Transaction } from '../db/database.js'
 
@@ -179,10 +180,16 @@ export async function labelTextsOf(tx: Transaction, pictureIds: readonly number[
  * well as toPicture's columns) as the screens see it.
  */
 export function toPictureDetails(row: Row): PictureDetails {
+  return { ...toPicture(row), ...toCaption(row) }
+}
+
+/** A picture's details from its row, with only a web address sent as a link. */
+export function toCaption(row: Row): PictureCaption {
   const unknown = Array.isArray(row.unknown) ? row.unknown.filter((field): field is CaptionField => captionFields.includes(field)) : []
   return {
-    ...toPicture(row),
+    title: text(row.title),
     creator: text(row.creator),
+    year: text(row.year),
     location: text(row.location),
     unknown,
     link: webLink(row.source_url),

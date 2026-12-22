@@ -12,11 +12,13 @@ export type ActivityTableRow = {
   /** The picture at the size of a thumbnail; '' for a grey plate. */
   src: string
   title: string
-  /** What changed: the label added, or an upload's labels. */
+  /** What changed: the label added, an upload's labels, or each detail before and after. */
   detail: readonly string[]
-  /** Who did it: their username. */
+  /** Who did it: their username, or '' for someone whose account is gone. */
   by: string
   flagged: boolean
+  /** Without it, there's no Flag: the person's own change to a picture's details. */
+  canFlag?: boolean
   /** A line under the row: what happened to a flag. */
   notice?: ReactNode
 }
@@ -67,18 +69,20 @@ function Row({ row, onOpen, onFlag }: { row: ActivityTableRow; onOpen: ActivityT
         </td>
         <td className={`${cell} ${styles.faint} ${styles.nowrap}`}>{row.by}</td>
         <td className={`${cell} ${styles.end}`}>
-          <Button
-            size="sm"
-            variant={row.flagged || noting ? 'primary' : 'secondary'}
-            aria-pressed={row.flagged || noting}
-            aria-disabled={row.flagged}
-            onClick={() => {
-              if (!row.flagged) setNoting((was) => !was)
-            }}
-            className={row.flagged ? styles.flagged : undefined}
-          >
-            {row.flagged ? 'Flagged' : 'Flag'}
-          </Button>
+          {row.canFlag !== false && (
+            <Button
+              size="sm"
+              variant={row.flagged || noting ? 'primary' : 'secondary'}
+              aria-pressed={row.flagged || noting}
+              aria-disabled={row.flagged}
+              onClick={() => {
+                if (!row.flagged) setNoting((was) => !was)
+              }}
+              className={row.flagged ? styles.flagged : undefined}
+            >
+              {row.flagged ? 'Flagged' : 'Flag'}
+            </Button>
+          )}
         </td>
       </tr>
       {row.notice && (
