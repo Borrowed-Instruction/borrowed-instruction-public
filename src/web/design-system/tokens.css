@@ -210,6 +210,8 @@
 --bi-focus-box-h:630;           /* @kind other */
 --bi-focus-reserve:270px;       /* the window's height always left for what's above and below the container */
 --bi-focus-box-min:80px;        /* the container's least height, in a very short window */
+--bi-space-focus-rail-end:54px; /* below the labels and readings columns (Sahor, 2026-12-22) */
+--bi-focus-label-input-w:140px; /* "add a label" (Sahor, 2026-12-22) */
 --bi-space-title-gap:22px;      /* between the lines of a page title */
 --bi-space-title-end:48px;      /* below a page title */
 --bi-space-article-top:88px;    /* above an article, clear of Exit */

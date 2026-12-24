@@ -40,6 +40,14 @@ export function searchQuery(terms: string[]): string {
 
 const hasControl = /[\p{Cc}\p{Cf}]/u
 
+/** What's wrong with a search's terms, in words, or null: the limits of fieldInput, for the screens. */
+export function searchProblem(terms: readonly string[]): string | null {
+  if (terms.length > maxSearchLabels) return 'A search holds one to five labels.'
+  if (terms.some((term) => [...term].length > maxLabelLength)) return `A label in a search is at most ${maxLabelLength} characters.`
+  if (terms.some((term) => hasControl.test(term))) return 'There\'s a hidden character in that search. Type it again.'
+  return null
+}
+
 export const fieldInput = z.object({
   q: z
     .string()

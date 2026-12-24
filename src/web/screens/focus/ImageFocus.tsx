@@ -17,16 +17,19 @@ import {
   Reading,
   ReadingComposer,
   SaveButton,
+  SidePanel,
   TagButton,
+  useEscape,
   type MenuItem,
 } from '../../design-system'
 import { captionOf, timeAgo, toOpened, type OpenedImage } from '../../library'
 import { useApi } from '../../useApi'
 import { useLabelBox } from '../label-box'
 import type { Contribution, PictureContributions, ShownLabel, ShownReading, Spot } from './contributing'
-import { arrowStep } from './browse'
+import { holdsChanges } from './details-form'
 import { DetailsForm } from './DetailsForm'
 import styles from './ImageFocus.module.css'
+import { useArrows } from './useArrows'
 import { useContributions } from './useContributions'
 
 type ImageFocusProps = {
@@ -49,7 +52,7 @@ type ImageFocusProps = {
   raised?: boolean
 }
 
-/** What's open under the caption, or in the labels ('edit' is Edit labels). */
+/** What's open: Flag's reason box or Delete's warning under the caption, Edit labels in the labels, or Edit details in the drawer. */
 type Mode = 'flag' | 'edit' | 'details' | 'delete' | null
 
 const signedOutLabels = (answer: PictureAnswer): ShownLabel[] => answer.labels.map((label) => ({ ...label, mine: false, requested: false }))
@@ -57,7 +60,8 @@ const signedOutReadings = (answer: PictureAnswer): ShownReading[] =>
   answer.readings.map((reading) => ({ ...reading, mine: false, liked: false, flagged: false }))
 
 /** The opened image, over a white veil: its labels at the left, the picture and its details in the centre, its readings at the right.
-    Both rails run from the picture's top to its caption's bottom, and scroll inside that. Someone signed in can add labels and readings, like, save,
+    Both rails run from the picture's top to just above its caption's bottom, and scroll inside that. Edit details opens the right-hand drawer in
+    the readings' place. Someone signed in can add labels and readings, like, save,
     change the picture's details, flag it or a reading on it, ask for a label to come off, and delete what they added; someone signed out is asked to
     log in. */
 export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClose, onStep, onJump, onRequireAccount, raised = false }: ImageFocusProps) {
@@ -69,6 +73,9 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
   const [menu, setMenu] = useState(false)
   /* The reading whose Flag box is open. */
   const [flagging, setFlagging] = useState<number | null>(null)
+  const closeDetails = useCallback(() => setMode((was) => (was === 'details' ? null : was)), [])
+  // Signed out with something open (from the keyboard, or a session that ran out): it closes, or the readings would stay hidden.
+  if (steps === null && mode !== null) setMode(null)
   const menuRef = useRef<HTMLDivElement>(null)
   /* A reading or label typed and not sent yet: ← and → would lose it. */
   const unsent = useRef({ reading: false, label: false })
@@ -81,27 +88,22 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
   /* Where the mouse went down, so selecting text and letting go outside it doesn't close the picture. */
   const pressed = useRef<EventTarget | null>(null)
 
-  // Escape closes an open menu or form first, then the picture. ← and → browse, but not while typing, with a menu or form open,
-  // or with a reading or label typed and not sent.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') {
-        const busy = menu || mode !== null || flagging !== null || unsent.current.reading || unsent.current.label
-        const step = onStep ? arrowStep(e, busy) : 0
-        if (step !== 0 && onStep) {
-          e.preventDefault()
-          onStep(step)
-        }
-        return
-      }
-      if (menu) setMenu(false)
-      else if (flagging !== null) setFlagging(null)
-      else if (mode !== null) setMode(null)
-      else onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, onStep, menu, mode, flagging])
+  // Details on their way, or typed and not taken: the form is kept, and the picture stays put.
+  const detailsEdit = state?.detailsEdit ?? null
+  const detailsHeld = holdsChanges(detailsEdit)
+
+  // ← and → browse, but not while typing, with a menu or form open, or with anything typed and not saved.
+  useArrows(onStep, () => menu || mode !== null || flagging !== null || unsent.current.reading || unsent.current.label || detailsHeld)
+
+  // Escape closes an open menu or form first, then the picture. A drawer, or the dock's menu, closes before any of these.
+  useEscape('screen', () => {
+    if (menu) setMenu(false)
+    else if (flagging !== null) setFlagging(null)
+    else if (mode !== null) setMode(null)
+    else onClose()
+  })
+  // Details saved: the drawer closes, if it's still open.
+  if (mode === 'details' && detailsEdit?.saved) setMode(null)
 
   useEffect(() => {
     if (!menu) return
@@ -128,10 +130,22 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
 
   /** The feedback line, where it belongs. */
   const line = (at: Spot, onRetry?: () => void) => feedbackAt(steps, state, at, onRetry)
+  /* Why details weren't saved: under the caption while the drawer is closed, for as long as they're kept. */
+  const untaken = mode !== 'details' && detailsHeld && detailsEdit?.problem ? <FeedbackLine text={detailsEdit.problem} /> : null
 
+  // One open flag each: once flagged, the menu says so, as a reading's does, rather than offering a box that won't open.
+  const flag: MenuItem = state?.flagged
+    ? {
+        label: 'Flagged',
+        onClick: () => {
+          choose(null)
+          steps?.alreadyFlagged()
+        },
+      }
+    : { label: 'Flag', onClick: () => choose('flag') }
   const menuItems: MenuItem[] = state
     ? [
-        ...(state.uploadedByMe ? [] : [{ label: 'Flag', onClick: () => choose('flag') }]),
+        ...(state.uploadedByMe ? [] : [flag]),
         { label: 'Edit labels', onClick: () => choose('edit') },
         { label: 'Edit details', onClick: () => choose('details') },
         ...(state.uploadedByMe ? [{ label: 'Delete', onClick: () => choose('delete') }] : []),
@@ -141,7 +155,14 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
     setMenu(false)
     setFlagging(null)
     steps?.quiet()
+    if (next === 'details') steps?.openDetails()
     setMode(next)
+  }
+
+  /** A press on the picture or the empty parts around it: closes the drawer if it's open, and otherwise the picture. */
+  function dismiss() {
+    if (mode === 'details') closeDetails()
+    else onClose()
   }
 
   /** The reading's ☰: Delete on your own, Flag on someone else's. */
@@ -169,7 +190,11 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
     return (
       <>
         {said}
-        <ReadingFlag onSend={(reason) => steps.flagReading(reading.id, reason)} onDone={() => setFlagging(null)} />
+        <ReasonBox
+          sending={state?.sendingReasons.has(`reading:${reading.id}`) === true}
+          onSend={(reason) => steps.flagReading(reading.id, reason)}
+          onDone={() => setFlagging((was) => (was === reading.id ? null : was))}
+        />
       </>
     )
   }
@@ -180,12 +205,14 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
       <div
         className={styles.scroller}
         data-backdrop
+        // With Edit details open, a press here is dismiss()'s: the drawer mustn't close before the click, or the picture would close with it.
+        data-panel-keep={mode === 'details' ? '' : undefined}
         onMouseDown={(e) => {
           pressed.current = e.target
         }}
         onClick={(e) => {
           // The empty parts around the picture, its rails and its caption.
-          if (e.target === pressed.current && e.target instanceof HTMLElement && e.target.dataset.backdrop !== undefined) onClose()
+          if (e.target === pressed.current && e.target instanceof HTMLElement && e.target.dataset.backdrop !== undefined) dismiss()
         }}
       >
         <div className={styles.stage} style={shape} data-backdrop>
@@ -198,6 +225,7 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
               activeLabel={activeLabel}
               editing={mode === 'edit' && steps !== null}
               steps={steps}
+              sendingReasons={state?.sendingReasons}
               onJump={onJump}
             />
             {steps && state ? (
@@ -217,7 +245,7 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
               sizes={image.srcSet ? '58vw' : undefined}
               alt={caption.title}
               draggable={false}
-              onClick={onClose}
+              onClick={dismiss}
               className={styles.image}
             />
           </div>
@@ -248,14 +276,13 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
                 mode={mode}
                 state={state}
                 steps={steps}
-                feedback={line('picture')}
-                detailsFeedback={line('details')}
-                onDone={() => setMode(null)}
+                feedback={line('picture') ?? untaken}
+                onDone={(done) => setMode((was) => (was === done ? null : was))}
               />
             </div>
           )}
 
-          <aside className={`${styles.rail} ${styles.readings}`}>
+          <aside className={`${styles.rail} ${styles.readings} ${mode === 'details' ? styles.covered : ''}`}>
             <p className={styles.railHead}>{readings.length + (readings.length === 1 ? ' Reading' : ' Readings')}</p>
             <div className={`${styles.railScroll} ${styles.thread}`}>
               {line('thread') && <div className={styles.threadLine}>{line('thread')}</div>}
@@ -288,6 +315,14 @@ export function ImageFocus({ opened, answer, me, labelsInUse, activeLabel, onClo
           </aside>
         </div>
       </div>
+      {/* Outside the scroller, which would otherwise hold the fixed drawer inside itself. */}
+      {steps && state && (
+        <SidePanel title="Edit details" open={mode === 'details'} onClose={closeDetails}>
+          {detailsEdit && (
+            <DetailsForm edit={detailsEdit} onChange={(draft) => steps.typeDetails(draft)} onSave={() => void steps.saveDetails()} />
+          )}
+        </SidePanel>
+      )}
     </div>
   )
 }
@@ -298,14 +333,13 @@ type LabelListProps = {
   /** Edit labels is open. */
   editing: boolean
   steps: PictureContributions | null
+  sendingReasons: Contribution['sendingReasons'] | undefined
   onJump: (label: string) => void
 }
 
 /** The picture's labels. In Edit labels, × deletes your own, or asks why someone else's should come off. */
-function LabelList({ labels, activeLabel, editing, steps, onJump }: LabelListProps) {
+function LabelList({ labels, activeLabel, editing, steps, sendingReasons, onJump }: LabelListProps) {
   const [removing, setRemoving] = useState<number | null>(null)
-  const [why, setWhy] = useState('')
-  const [sending, setSending] = useState(false)
 
   return (
     <div className={`${styles.railScroll} ${styles.labelList}`}>
@@ -326,7 +360,6 @@ function LabelList({ labels, activeLabel, editing, steps, onJump }: LabelListPro
                       return
                     }
                     setRemoving((was) => (was === l.id ? null : l.id))
-                    setWhy('')
                   }
                 : undefined
             }
@@ -335,20 +368,11 @@ function LabelList({ labels, activeLabel, editing, steps, onJump }: LabelListPro
             removalRequested={editing && l.requested && !l.mine}
           />
           {editing && steps && removing === l.id && !l.requested && !l.mine && (
-            <FlagNote
-              value={why}
-              onChange={setWhy}
+            <ReasonBox
+              sending={sendingReasons?.has(`removal:${l.id}`) === true}
               placeholder="why should this label come off?"
-              sending={sending}
-              onSubmit={() => {
-                setSending(true)
-                void steps.askRemoval(l.id, why).then((asked) => {
-                  setSending(false)
-                  if (!asked) return
-                  setRemoving(null)
-                  setWhy('')
-                })
-              }}
+              onSend={(reason) => steps.askRemoval(l.id, reason)}
+              onDone={() => setRemoving((was) => (was === l.id ? null : was))}
             />
           )}
         </div>
@@ -381,7 +405,7 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
   const [sending, setSending] = useState(false)
   const onIt = useMemo(() => labels.map((l) => l.text), [labels])
   useEffect(() => onDraft(typed.trim() !== ''), [onDraft, typed])
-  const hits = suggesting ? matchLabels([...labelsInUse], typed, onIt) : []
+  const hits = suggesting && !sending ? matchLabels([...labelsInUse], typed, onIt) : []
 
   const add = (text: string) => {
     if (sending || text.trim() === '') return
@@ -438,8 +462,8 @@ function LabelAdder({ steps, state, labels, labelsInUse, feedback, onDraft }: La
         </div>
         <input
           value={typed}
-          maxLength={200}
           disabled={!state.known}
+          readOnly={sending}
           placeholder="add a label"
           aria-label="Add a label"
           spellCheck={false}
@@ -481,24 +505,30 @@ type PictureFormsProps = {
   state: Contribution
   steps: PictureContributions
   feedback: ReactNode
-  /** Why the details weren't saved: shown inside Edit details. */
-  detailsFeedback: ReactNode
-  onDone: () => void
+  /** Flag was sent, or Delete called off: closes that one, unless something else has been opened since. */
+  onDone: (done: 'flag' | 'delete') => void
 }
 
-/** The reason box under a reading someone else wrote. */
-function ReadingFlag({ onSend, onDone }: { onSend: (reason: string) => Promise<boolean>; onDone: () => void }) {
+type ReasonBoxProps = {
+  /** On its way, from this box or from one closed since. */
+  sending: boolean
+  onSend: (reason: string) => Promise<boolean>
+  onDone: () => void
+  placeholder?: string
+}
+
+/** A reason box with its own text, under a reading someone else wrote or under a label's ×. Each its own, so one that
+    finishes sending never empties another opened meanwhile. */
+function ReasonBox({ sending, onSend, onDone, placeholder }: ReasonBoxProps) {
   const [reason, setReason] = useState('')
-  const [sending, setSending] = useState(false)
   return (
     <FlagNote
       value={reason}
       onChange={setReason}
+      placeholder={placeholder}
       sending={sending}
       onSubmit={() => {
-        setSending(true)
         void onSend(reason).then((flagged) => {
-          setSending(false)
           if (flagged) onDone()
         })
       }}
@@ -506,38 +536,32 @@ function ReadingFlag({ onSend, onDone }: { onSend: (reason: string) => Promise<b
   )
 }
 
-/** Under the caption: the feedback line, Flag's reason box, Edit details and Delete's warning. */
-function PictureForms({ mode, state, steps, feedback, detailsFeedback, onDone }: PictureFormsProps) {
+/** Under the caption: the feedback line, Flag's reason box and Delete's warning. */
+function PictureForms({ mode, state, steps, feedback, onDone }: PictureFormsProps) {
   const [reason, setReason] = useState('')
   const [sending, setSending] = useState(false)
+  // All of the reason box in view, Send too, however far down a long caption pushes it.
+  const reveal = useCallback((box: HTMLDivElement | null) => box?.scrollIntoView({ block: 'nearest' }), [])
 
   return (
     <>
       {feedback && <div className={styles.under}>{feedback}</div>}
-      {mode === 'flag' &&
-        (state.flagged ? (
-          <p className={`${styles.note} ${styles.under}`}>Flagged. The moderators will look at it.</p>
-        ) : (
-          <div className={`${styles.under} ${styles.flag}`}>
-            <FlagNote
-              value={reason}
-              onChange={setReason}
-              sending={sending}
-              onSubmit={() => {
-                setSending(true)
-                void steps.flag(reason).then((flagged) => {
-                  setSending(false)
-                  if (!flagged) return
-                  setReason('')
-                  onDone()
-                })
-              }}
-            />
-          </div>
-        ))}
-      {mode === 'details' && (
-        <div className={styles.under}>
-          <DetailsForm details={state.details} onSave={(change) => steps.editDetails(change)} onDone={onDone} feedback={detailsFeedback} />
+      {mode === 'flag' && !state.flagged && (
+        <div ref={reveal} className={`${styles.under} ${styles.flag}`}>
+          <FlagNote
+            value={reason}
+            onChange={setReason}
+            sending={sending}
+            onSubmit={() => {
+              setSending(true)
+              void steps.flag(reason).then((flagged) => {
+                setSending(false)
+                if (!flagged) return
+                setReason('')
+                onDone('flag')
+              })
+            }}
+          />
         </div>
       )}
       {mode === 'delete' && (
@@ -557,7 +581,7 @@ function PictureForms({ mode, state, steps, feedback, detailsFeedback, onDone }:
             >
               Delete for good
             </Button>
-            <Button size="sm" variant="secondary" onClick={onDone}>
+            <Button size="sm" variant="secondary" onClick={() => onDone('delete')}>
               Cancel
             </Button>
           </div>
@@ -586,7 +610,8 @@ function Composer({ steps, state, onDraft }: { steps: PictureContributions; stat
       {feedback && <div className={styles.feedback}>{feedback}</div>}
       <ReadingComposer
         value={draft}
-        sending={sending || !state.known}
+        sending={sending}
+        ready={state.known}
         onChange={(text) => {
           setDraft(text)
           // RETRY was for what failed: once the text changes, Leave it sends it.
@@ -621,20 +646,9 @@ export function OpenedPicture({ id, ...props }: OpenedPictureProps) {
   const opened = useMemo(() => (loaded.state === 'ready' ? { opened: toOpened(loaded.data), answer: loaded.data } : null), [loaded])
   const { onClose, onStep, raised = false } = props
 
-  useEffect(() => {
-    if (opened) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      else if (onStep) {
-        const step = arrowStep(e, false)
-        if (step === 0) return
-        e.preventDefault()
-        onStep(step)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [opened, onClose, onStep])
+  // Until it's there, Escape closes it and ← → move on. Once it is, ImageFocus has both.
+  useArrows(opened ? undefined : onStep, () => false)
+  useEscape('screen', onClose, !opened)
 
   if (opened) return <ImageFocus key={id} opened={opened.opened} answer={opened.answer} {...props} />
   const line =

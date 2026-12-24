@@ -224,7 +224,7 @@ export default function App() {
         <MyField
           scrollRef={ownRef}
           result={mine.result}
-          searching={ownTerms.length > 0}
+          terms={ownTerms}
           onChoose={(term, label) => setOwnQuery(ownTerms.map((t) => (t === term ? label : t)).join(' / '))}
           onOpen={openFromBoard}
           onNearEnd={mine.loadMore}

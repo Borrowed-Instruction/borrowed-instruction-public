@@ -27,8 +27,21 @@
   letter-spacing: var(--bi-track-sans);
 }
 
+.text:read-only {
+  color: var(--bi-ink-mid);
+}
+
 .send {
   position: absolute;
   right: var(--bi-space-4);
   bottom: var(--bi-space-4);
+}
+
+.problem {
+  margin: var(--bi-space-4) 0 0;
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-micro);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-loose);
+  color: var(--bi-ink);
 }

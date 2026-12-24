@@ -6,6 +6,7 @@
 // details and its files are saved, whichever comes second.
 import { originalExtension, originalHeaders, webFileHeaders, webWidths, type Limits } from '../../../processor/src/contract.js'
 import { normaliserVersion } from '../../shared/normaliser.js'
+import { readLink } from '../../shared/link.js'
 import {
   blockedMessage,
   completeUploadInput,
@@ -242,12 +243,14 @@ export const completeUploadRoute = defineRoute({
     const labels = labelsForUpload(input.labels)
     if ('problem' in labels) throw new ApiError(400, labels.problem)
     if (labels.labels.length === 0) throw new ApiError(400, noLabelsMessage)
+    const link = input.link === null ? null : readLink(input.link)
+    if (link !== null && 'problem' in link) throw new ApiError(400, link.problem)
     const saved = await refusalsInWords(() =>
       db.asUser((tx) =>
         saveDetails(
           tx,
           params.id,
-          { title: input.title, creator: input.creator, year: input.year, location: input.location, unknown: input.unknown, link: input.link },
+          { title: input.title, creator: input.creator, year: input.year, location: input.location, unknown: input.unknown, link: link?.link ?? null },
           labels.labels,
           normaliserVersion,
         ),

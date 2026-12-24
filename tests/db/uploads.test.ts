@@ -469,15 +469,17 @@ describe('going live', () => {
     }
   })
 
-  it('takes a link only as an http or https address, or as plain words', async () => {
+  it('takes a link only as an http or https address', async () => {
     const ada = await person()
     const draft = await checkedDraft(ada)
     for (const link of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<p>x', 'file:///etc/passwd', 'vbscript:x']) {
       expect(await errorCodeOf(saveDetails(ada, draft.id, [], { link }))).toBe('22023')
     }
-    await saveDetails(ada, draft.id, [], { link: 'HTTPS://example.org/a?b=c' })
     const plain = await checkedDraft(ada)
-    await saveDetails(ada, plain.id, [], { link: 'example.org/page, seen in 2019' })
+    for (const link of ['example.org/page, seen in 2019', 'example.org', 'https://asdf', 'https://a b.com']) {
+      expect(await errorCodeOf(saveDetails(ada, plain.id, [], { link }))).toBe('23514')
+    }
+    await saveDetails(ada, draft.id, [], { link: 'HTTPS://example.org/a?b=c' })
   })
 
   it('refuses files larger than the limit on pixels', async () => {
@@ -505,6 +507,17 @@ describe('going live', () => {
     await saveDetails(ada, draft.id, [], { title: null, creator: null, year: null, location: null, unknown: ['title', 'creator', 'year', 'location'] })
     await saveFiles(ada, draft.id)
     expect(await live(draft.id)).toMatchObject({ status: 'live', title: null, unknown: ['title', 'creator', 'year', 'location'] })
+  })
+
+  it('takes a year only in the forms BI writes', async () => {
+    const ada = await person()
+    const draft = await checkedDraft(ada)
+    for (const year of ['asdfgh', '19', '9999', 'circa 1920']) {
+      expect(await errorCodeOf(saveDetails(ada, draft.id, [], { year })), year).toBe('23514')
+    }
+    await saveDetails(ada, draft.id, [], { year: 'c. 1920' })
+    await saveFiles(ada, draft.id)
+    expect(await live(draft.id)).toMatchObject({ status: 'live', year: 'c. 1920' })
   })
 
   it('takes each step once, in order, and only from the uploader', async () => {

@@ -4,19 +4,20 @@
 // database again.
 import { z } from 'zod'
 import type { CaptionField, PictureDetails } from './library.js'
+import { linkMessages, readLink } from './link.js'
 import { captionFields, savable } from './uploads.js'
+import { readYear } from './year.js'
 
 /** The most characters in each field: the columns' own limits. */
 export const detailLimits: Readonly<Record<CaptionField, number>> = { title: 300, creator: 300, year: 60, location: 300 }
-export const linkLimit = 2000
 
 /** What to say about details that can't be saved, and after they are (placeholders for Justin's words). */
 export const detailMessages = {
   empty: 'Give the title, creator, year and location, or mark each unknown.',
   tooLong: 'Keep this to 300 characters or fewer.',
   yearTooLong: 'Keep this to 60 characters or fewer.',
-  notWeb: 'The link must start with http:// or https://.',
-  linkTooLong: 'That link is too long.',
+  notWeb: linkMessages.notWeb,
+  linkTooLong: linkMessages.tooLong,
   unsavable: 'That has a character BI can\'t keep. Remove it and try again.',
   saved: 'Details saved.',
   limit: 'That\'s as many changes as you can save today. Try again tomorrow.',
@@ -46,17 +47,6 @@ export type DetailsToSave = {
   readonly removeLink: boolean
 }
 
-/** Whether a link is an http or https address, the only kind that can be saved now. */
-function isWebAddress(text: string): boolean {
-  if (!/^https?:\/\//i.test(text)) return false
-  try {
-    new URL(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /** The values as they're saved, trimmed, or what's wrong and with which field. */
 export function detailsToSave(
   input: EditDetailsInput,
@@ -76,15 +66,23 @@ export function detailsToSave(
     if ([...value].length > detailLimits[name]) {
       return { problem: name === 'year' ? detailMessages.yearTooLong : detailMessages.tooLong, field: name }
     }
-    values[name] = value
+    if (name !== 'year') {
+      values[name] = value
+      continue
+    }
+    // A year in one of the forms BI takes, tidied (year.ts).
+    const read = readYear(value)
+    if ('problem' in read) return { problem: read.problem, field: name }
+    values.year = read.year
   }
 
   let address: string | null = null
   if (input.link !== undefined && 'value' in input.link) {
-    address = input.link.value.trim()
-    if (!savable(address)) return { problem: detailMessages.unsavable, field: 'link' }
-    if ([...address].length > linkLimit) return { problem: detailMessages.linkTooLong, field: 'link' }
-    if (!isWebAddress(address)) return { problem: detailMessages.notWeb, field: 'link' }
+    const value = input.link.value.trim()
+    if (!savable(value)) return { problem: detailMessages.unsavable, field: 'link' }
+    const read = readLink(value)
+    if ('problem' in read) return { problem: read.problem, field: 'link' }
+    address = read.link
   }
   const removeLink = input.link !== undefined && !('value' in input.link)
   return { change: { ...values, link: address, unknown, removeLink } }

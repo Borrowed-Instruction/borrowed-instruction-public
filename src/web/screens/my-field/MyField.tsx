@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode, Ref } from 'react'
+import { searchProblem } from '../../../shared/library'
 import { abbreviate, Board, EmptyState, ExitButton, TagButton, type RearrangeMode } from '../../design-system'
 import type { FieldResult, LibraryImage } from '../../library'
 import type { Loaded } from '../../useApi'
@@ -12,8 +13,8 @@ type MyFieldProps = {
   scrollRef?: Ref<HTMLDivElement>
   /** Their saved pictures, or null before it's asked for. */
   result: Loaded<FieldResult> | null
-  /** A search is typed. */
-  searching: boolean
+  /** The searched terms, as typed. */
+  terms: string[]
   /** A label chosen for initials that match several sentences. */
   onChoose: (term: string, label: string) => void
   /** `order`: the pictures as the board shows them, for ← and →. */
@@ -32,16 +33,14 @@ type MyFieldProps = {
  * My field (pull request 22), as in the prototype: a white page over the field, laid out as a field, with
  * the person's username before its search in the masthead and Exit at the top right.
  */
-export function MyField({ scrollRef, result, searching, onChoose, onOpen, onNearEnd, onExit, seed, mode, zoom, topPad }: MyFieldProps) {
+export function MyField({ scrollRef, result, terms, onChoose, onOpen, onNearEnd, onExit, seed, mode, zoom, topPad }: MyFieldProps) {
   const ready = result !== null && result.state === 'ready' ? result.data : null
   const images: LibraryImage[] = ready !== null && ready.kind === 'images' ? ready.images : []
+  const searching = terms.length > 0
 
   let empty: ReactNode
   if (result === null || result.state === 'loading') empty = <EmptyState>Loading…</EmptyState>
-  else if (result.state === 'failed')
-    empty = (
-      <EmptyState>{result.status === 400 ? 'A search holds one to five labels.' : "Your field can't be shown right now. Try again in a moment."}</EmptyState>
-    )
+  else if (result.state === 'failed') empty = <EmptyState>{searchProblem(terms) ?? "Your field can't be shown right now. Try again in a moment."}</EmptyState>
   else if (result.data.kind === 'choose') {
     const { term, options } = result.data
     empty = (

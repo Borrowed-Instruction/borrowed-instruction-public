@@ -7,12 +7,14 @@ type ReadingComposerProps = {
   onChange: (value: string) => void
   onSubmit: () => void
   placeholder?: string
-  /** While it's being sent. */
+  /** While it's being sent: nothing can be typed, or it would be lost when the box clears. */
   sending?: boolean
+  /** Whether it can be sent yet. */
+  ready?: boolean
 }
 
 /** Where a reading is written, at the foot of the readings: Leave it sends it. */
-export function ReadingComposer({ value, onChange, onSubmit, placeholder = 'what do you read here?', sending = false }: ReadingComposerProps) {
+export function ReadingComposer({ value, onChange, onSubmit, placeholder = 'what do you read here?', sending = false, ready = true }: ReadingComposerProps) {
   const [focus, setFocus] = useState(false)
   return (
     <div className={styles.composer}>
@@ -21,6 +23,7 @@ export function ReadingComposer({ value, onChange, onSubmit, placeholder = 'what
         value={value}
         placeholder={placeholder}
         aria-label={placeholder}
+        readOnly={sending}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => setFocus(true)}
         onBlur={() => setFocus(false)}
@@ -28,7 +31,7 @@ export function ReadingComposer({ value, onChange, onSubmit, placeholder = 'what
       />
       <div className={styles.foot}>
         <span className={styles.hint}>Your reading is one among many.</span>
-        <Button size="sm" disabled={value.trim() === '' || sending} onClick={onSubmit}>
+        <Button size="sm" disabled={value.trim() === '' || sending || !ready} onClick={onSubmit}>
           Leave it
         </Button>
       </div>

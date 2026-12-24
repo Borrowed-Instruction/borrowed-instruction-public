@@ -20,20 +20,20 @@ import {
   type UploadStatusAnswer,
 } from '../../../shared/uploads'
 import { ApiError, type CallOptions } from '../../api'
+import { isUnknown, wrongBox } from '../caption-rows'
 
 export type CaptionField = (typeof captionFields)[number]
 
-/** What the person has typed: the four caption fields, which of them are unknown, and the link. */
+/** What the person has typed: the four caption fields and the link. A field left blank is unknown. */
 export type CaptionDraft = {
   readonly title: string
   readonly creator: string
   readonly year: string
   readonly location: string
   readonly link: string
-  readonly unknown: readonly CaptionField[]
 }
 
-export const blankCaption: CaptionDraft = { title: '', creator: '', year: '', location: '', link: '', unknown: [] }
+export const blankCaption: CaptionDraft = { title: '', creator: '', year: '', location: '', link: '' }
 
 /** Where the chosen file stands. Only `ok` lets the picture be added. */
 export type FileStage =
@@ -172,19 +172,16 @@ export function pictureId(id: string | null): number | null {
   return Number.isSafeInteger(value) ? value : null
 }
 
-/** Whether a caption field is given or marked unknown. */
-const settled = (caption: CaptionDraft, field: CaptionField) => caption.unknown.includes(field) || caption[field].trim() !== ''
-
 /** The caption and labels as POST /api/uploads/:id/complete takes them: each field given, or null and unknown. */
 export function completeInput(caption: CaptionDraft, labels: readonly string[]): CompleteUploadInput {
-  const field = (name: CaptionField) => (caption.unknown.includes(name) ? null : caption[name].trim())
+  const field = (name: CaptionField) => (isUnknown(caption[name]) ? null : caption[name].trim())
   const link = caption.link.trim()
   return {
     title: field('title'),
     creator: field('creator'),
     year: field('year'),
     location: field('location'),
-    unknown: captionFields.filter((name) => caption.unknown.includes(name)),
+    unknown: captionFields.filter((name) => isUnknown(caption[name])),
     link: link === '' ? null : link,
     labels: [...labels],
   }
@@ -193,7 +190,9 @@ export function completeInput(caption: CaptionDraft, labels: readonly string[]):
 /** What still stops the picture being added, in words, or null when it can be. */
 export function missing(stage: FileStage, caption: CaptionDraft, labels: readonly string[]): string | null {
   if (stage.stage === 'none' || stage.stage === 'refused' || stage.stage === 'duplicate' || stage.stage === 'blocked') return 'Choose a picture.'
-  if (!captionFields.every((field) => settled(caption, field))) return 'Give the title, creator, year and location, or mark each unknown.'
+  // Why is said under the box.
+  const wrong = wrongBox(caption)
+  if (wrong !== null) return `Check the ${wrong}.`
   if (labels.length === 0) return noLabelsMessage
   if (stage.stage === 'failed') return 'Try the picture again, or choose another.'
   if (stage.stage !== 'ok') return 'Wait for the picture to be checked.'

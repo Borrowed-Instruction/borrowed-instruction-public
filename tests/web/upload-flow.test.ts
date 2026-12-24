@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   blockedMessage,
+  completeUploadInput,
   duplicateMessage,
   typeRefusedMessage,
   noLabelsMessage,
@@ -216,7 +217,7 @@ describe('pictureId', () => {
 
 describe('completeInput', () => {
   it('sends each field given, or null and marked unknown, and no link when none is typed', () => {
-    const caption = { ...blankCaption, title: '  Rusty gate ', creator: 'kept?', unknown: ['creator', 'location'] as const, year: '1971', link: ' ' }
+    const caption = { ...blankCaption, title: '  Rusty gate ', creator: '  ', year: '1971', location: 'Unknown', link: ' ' }
     expect(completeInput(caption, ['rust', 'gate'])).toEqual({
       title: 'Rusty gate',
       creator: null,
@@ -228,24 +229,43 @@ describe('completeInput', () => {
     })
     expect(completeInput({ ...caption, link: ' https://example.com/a ' }, []).link).toBe('https://example.com/a')
   })
+
+  it('sends a caption left blank as unknown throughout', () => {
+    const sent = completeInput(blankCaption, ['red'])
+    expect(completeUploadInput.safeParse(sent).success).toBe(true)
+    expect(sent).toMatchObject({
+      title: null,
+      creator: null,
+      year: null,
+      location: null,
+      unknown: ['title', 'creator', 'year', 'location'],
+    })
+  })
 })
 
 describe('missing', () => {
-  const caption = { ...blankCaption, title: 'a', creator: 'b', year: 'c', location: 'd' }
-
   it('names what still stops the picture being added', () => {
-    expect(missing({ stage: 'none' }, caption, ['red'])).toBe('Choose a picture.')
-    expect(missing({ stage: 'duplicate', duplicateOf: 3, message: duplicateMessage }, caption, ['red'])).toBe('Choose a picture.')
-    expect(missing({ stage: 'ok' }, { ...caption, year: ' ' }, ['red'])).toBe('Give the title, creator, year and location, or mark each unknown.')
-    expect(missing({ stage: 'ok' }, caption, [])).toBe(noLabelsMessage)
-    expect(missing({ stage: 'checking' }, caption, ['red'])).toBe('Wait for the picture to be checked.')
-    expect(missing({ stage: 'sending' }, caption, ['red'])).toBe('Wait for the picture to be checked.')
-    expect(missing({ stage: 'failed', message: 'x', retry: 'check' }, caption, ['red'])).toBe('Try the picture again, or choose another.')
+    expect(missing({ stage: 'none' }, blankCaption, ['red'])).toBe('Choose a picture.')
+    expect(missing({ stage: 'duplicate', duplicateOf: 3, message: duplicateMessage }, blankCaption, ['red'])).toBe('Choose a picture.')
+    expect(missing({ stage: 'ok' }, blankCaption, [])).toBe(noLabelsMessage)
+    expect(missing({ stage: 'checking' }, blankCaption, ['red'])).toBe('Wait for the picture to be checked.')
+    expect(missing({ stage: 'sending' }, blankCaption, ['red'])).toBe('Wait for the picture to be checked.')
+    expect(missing({ stage: 'failed', message: 'x', retry: 'check' }, blankCaption, ['red'])).toBe('Try the picture again, or choose another.')
   })
 
-  it('lets it be added once the file is checked, the caption settled and a label given', () => {
-    expect(missing({ stage: 'ok' }, caption, ['red'])).toBeNull()
-    expect(missing({ stage: 'ok' }, { ...blankCaption, unknown: ['title', 'creator', 'year', 'location'] }, ['red'])).toBeNull()
+  it('holds it back for a year that isn\'t one', () => {
+    for (const year of ['asdfgh', '19', '9999']) expect(missing({ stage: 'ok' }, { ...blankCaption, year }, ['red']), year).toBe('Check the year.')
+    for (const year of ['', 'Unknown', 'circa 1920']) expect(missing({ stage: 'ok' }, { ...blankCaption, year }, ['red']), year).toBeNull()
+  })
+
+  it('holds it back for a link that isn\'t a web address, or a text that\'s too long', () => {
+    expect(missing({ stage: 'ok' }, { ...blankCaption, link: 'my photos' }, ['red'])).toBe('Check the link.')
+    expect(missing({ stage: 'ok' }, { ...blankCaption, title: 'x'.repeat(301) }, ['red'])).toBe('Check the title.')
+    expect(missing({ stage: 'ok' }, { ...blankCaption, link: 'example.com' }, ['red'])).toBeNull()
+  })
+
+  it('lets it be added once the file is checked and a label given, whatever the caption says', () => {
+    expect(missing({ stage: 'ok' }, blankCaption, ['red'])).toBeNull()
   })
 })
 

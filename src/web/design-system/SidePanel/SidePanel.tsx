@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { CloseButton } from '../CloseButton/CloseButton'
+import { useEscape } from '../escape/useEscape'
 import styles from './SidePanel.module.css'
 
 type SidePanelProps = {
@@ -9,10 +10,11 @@ type SidePanelProps = {
   children: ReactNode
 }
 
-/** The 400px right-hand drawer. A press anywhere outside it closes it (except inside [data-panel-keep]), and so does Escape.
-    While closed it's out of reach: nothing in it can be focused or filled in. */
+/** The 400px right-hand drawer. A press anywhere outside it closes it (except inside [data-panel-keep]), and so does Escape, which closes
+    the drawer before anything behind it (useEscape). While closed it's out of reach: nothing in it can be focused or filled in. */
 export function SidePanel({ title, open, onClose, children }: SidePanelProps) {
   const ref = useRef<HTMLElement>(null)
+  useEscape('drawer', onClose, open)
 
   useEffect(() => {
     if (!open) return
@@ -22,16 +24,11 @@ export function SidePanel({ title, open, onClose, children }: SidePanelProps) {
       if (ref.current?.contains(target) || target.closest('[data-panel-keep]')) return
       onClose()
     }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
     /* Capture phase: decide before React handlers run, while the pressed element is still in the page. */
     const timer = setTimeout(() => document.addEventListener('mousedown', off, true), 0)
-    document.addEventListener('keydown', escape)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('mousedown', off, true)
-      document.removeEventListener('keydown', escape)
     }
   }, [open, onClose])
 

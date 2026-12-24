@@ -274,28 +274,29 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
   const [suggestOpen, setSuggestOpen] = useState(false)
   const [hi, setHi] = useState(-1)
   const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
-  const hits = suggestOpen ? matchLabels(labels, label, image.labels) : []
+  /* What's on its way: its box is locked until it's in, or what's typed meanwhile would be lost. */
+  const [sending, setSending] = useState<'label' | 'reading' | null>(null)
+  const hits = suggestOpen && sending !== 'label' ? matchLabels(labels, label, image.labels) : []
   const hasLabel = !!label.trim()
   const hasDraft = !!draft.trim()
-  const ready = write !== null && write.state.known && !sending
+  const ready = write !== null && write.state.known && sending === null
   const feedback = write?.state.feedback ?? null
 
   const addLabel = async (text: string) => {
-    if (write === null || !text.trim() || sending) return
+    if (write === null || !text.trim() || sending !== null) return
     setSuggestOpen(false)
     setHi(-1)
-    setSending(true)
+    setSending('label')
     const saved = await write.steps.addLabel(text)
-    setSending(false)
+    setSending(null)
     if (saved) box.set('')
   }
 
   const leave = async () => {
-    if (write === null || !draft.trim() || sending) return
-    setSending(true)
+    if (write === null || !draft.trim() || sending !== null) return
+    setSending('reading')
     const saved = await write.steps.writeReading(draft)
-    setSending(false)
+    setSending(null)
     if (saved) setDraft('')
   }
 
@@ -313,7 +314,11 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
         setHi(-1)
         setSuggestOpen(false)
       } else void addLabel(label)
-    } else if (e.key === 'Escape') setSuggestOpen(false)
+    } else if (e.key === 'Escape' && hits.length) {
+      // Closes the suggestions only.
+      e.stopPropagation()
+      setSuggestOpen(false)
+    }
   }
 
   return (
@@ -355,6 +360,7 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
             setSuggestOpen(true)
             setHi(-1)
           })}
+          readOnly={sending === 'label'}
           placeholder="add a label"
           aria-label="add a label"
           spellCheck={false}
@@ -376,6 +382,7 @@ function WriteBox({ image, labels, write, onClose }: WriteBoxProps) {
         rows={3}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
+        readOnly={sending === 'reading'}
         placeholder="what do you read here?"
         aria-label="what do you read here?"
         className={`${styles.field} ${styles.draft}`}

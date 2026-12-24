@@ -27,12 +27,9 @@ export type NewHandleResponse = { handle: string }
  * A username as someone types it: spaces at the ends dropped, capitals made lowercase (decided
  * 2026-11-28). The database checks the shape again, and whether it's free, kept back or given up.
  */
-export const typedHandle = z
-  .string()
-  .max(64)
-  .trim()
-  .toLowerCase()
-  .regex(handlePattern, 'A username is 3 to 24 letters and digits, starting with a letter.')
+const handleRule = 'A username is 3 to 24 letters and digits, starting with a letter.'
+
+export const typedHandle = z.string().max(64, handleRule).trim().toLowerCase().regex(handlePattern, handleRule)
 
 /**
  * Passwords: at least 12 characters (decided 2026-11-28; Supabase's minimum_password_length is the
