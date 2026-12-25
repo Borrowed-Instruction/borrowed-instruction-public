@@ -24,6 +24,9 @@ type ReadingModeProps = {
   onOpen: (id: number) => void
 }
 
+/** How long closing takes: --bi-delay-reading-leave, then --bi-dur-reading-page. */
+const leavingMs = 900
+
 const nothing = () => () => undefined
 
 /** One visit's draws (reading-draws.ts), started at once, with `pair` if there is one, and dropped when Reading Mode closes. */
@@ -77,6 +80,20 @@ export function ReadingMode({ field, labels, me, pair, onPair, onExit, onOpen }:
   }, [status, drawnPictures, at, onPair])
   const [showIntro, setShowIntro] = useState(true)
   const [writing, setWriting] = useState<number | null>(null)
+  /* Exit fades back to the page before Reading Mode goes. */
+  const [leaving, setLeaving] = useState(false)
+  const leavingTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(leavingTimer.current), [])
+  const leave = () => {
+    if (leaving) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onExit()
+      return
+    }
+    setWriting(null)
+    setLeaving(true)
+    leavingTimer.current = setTimeout(onExit, leavingMs)
+  }
   const [left, right] = state.pictures
   const leftWrite = usePairedWrite(left, right?.image.id, me)
   const rightWrite = usePairedWrite(right, left?.image.id, me)
@@ -84,11 +101,12 @@ export function ReadingMode({ field, labels, me, pair, onPair, onExit, onOpen }:
   const from = field.words.length === 0 || state.fromLibrary ? 'the library' : 'the field ' + field.words.map(Q).join(' / ')
 
   return (
-    <div className={styles.reading}>
+    <div className={`${styles.reading} ${leaving ? styles.leaving : ''}`}>
+      <div className={styles.veil} />
       {left && right ? (
         [left, right].map((drawn, i) => (
           <Fragment key={i}>
-            {i === 1 && <div className={styles.divider} />}
+            {i === 1 && <div className={`${styles.divider} ${styles.late}`} />}
             <ReadingPane
               image={drawn.image}
               writing={writing === i}
@@ -102,7 +120,7 @@ export function ReadingMode({ field, labels, me, pair, onPair, onExit, onOpen }:
           </Fragment>
         ))
       ) : (
-        <p className={styles.tooFew}>
+        <p className={`${styles.tooFew} ${styles.late}`}>
           {state.status === 'loading'
             ? 'Drawing two images…'
             : state.status === 'empty'
@@ -112,7 +130,7 @@ export function ReadingMode({ field, labels, me, pair, onPair, onExit, onOpen }:
       )}
 
       {showIntro && (
-        <div className={`${styles.box} ${styles.intro}`}>
+        <div className={`${styles.box} ${styles.intro} ${styles.late}`}>
           <p className={styles.introText}>
             Reading Mode sets two images from {from} against each other. Neither explains the other. Between them, an image may be read in ways it
             never was alone. Look. Skip. Name what you see.
@@ -127,8 +145,8 @@ export function ReadingMode({ field, labels, me, pair, onPair, onExit, onOpen }:
       )}
       {state.status === 'ready' && state.problem !== null && <p className={styles.problem}>{state.problem}</p>}
 
-      <div className={styles.exit}>
-        <ExitButton onClick={onExit} />
+      <div className={`${styles.exit} ${styles.late}`}>
+        <ExitButton onClick={leave} />
       </div>
     </div>
   )
@@ -254,7 +272,7 @@ function ReadingPane({ image, writing, labels, write, skipping, onWrite, onSkip,
         className={`${styles.picture} ${geo ? styles.placed : ''}`}
         style={placed}
       />
-      <div data-rm-ui="" onMouseDown={(e) => e.stopPropagation()} className={styles.about}>
+      <div data-rm-ui="" onMouseDown={(e) => e.stopPropagation()} className={`${styles.about} ${styles.late}`}>
         <InfoButton open={info} onClick={() => setInfo((v) => !v)} />
         {info && (
           <div className={styles.details}>
@@ -267,7 +285,7 @@ function ReadingPane({ image, writing, labels, write, skipping, onWrite, onSkip,
       </div>
       {/* Keyed by picture, so a label or reading typed for one never carries over to the next after Skip. */}
       {writing && <WriteBox key={image.id} image={image} labels={labels} write={write} onClose={onWrite} />}
-      <div data-rm-ui="" className={styles.controls}>
+      <div data-rm-ui="" className={`${styles.controls} ${styles.late}`}>
         <ControlButton icon="write" label="Write" active={writing} onClick={onWrite} />
         <ControlButton icon="skip" label="Skip" disabled={skipping} onClick={onSkip} />
       </div>

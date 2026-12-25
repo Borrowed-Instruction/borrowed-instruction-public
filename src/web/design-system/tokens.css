@@ -247,6 +247,15 @@
 --bi-game-answer-max:220px;     /* its width on a narrow page */
 --bi-dur-slide:.45s;            /* @kind other */ /* a name or label sliding to the next */
 --bi-rank-switch-w:12em;        /* room for the longest ranking's name */
+/* Reading Mode opening and closing: Justin's steps, about a third faster (Sahor, 2026-12-25). In: the page fades
+   to white, the pictures come forward, then black and the buttons. Out: the same backwards. */
+--bi-dur-reading-page:.3s;      /* @kind other */
+--bi-dur-reading-pictures:.5s;  /* @kind other */
+--bi-dur-reading-black:.2s;     /* @kind other */
+--bi-dur-reading-buttons:.3s;   /* @kind other */
+--bi-delay-reading-black:.8s;   /* @kind other */ /* once the page has faded and the pictures have come forward */
+--bi-delay-reading-dim:.1s;     /* @kind other */ /* closing: the buttons and the black go first */
+--bi-delay-reading-leave:.6s;   /* @kind other */ /* closing: once the pictures are faint again */
 --bi-z-panel:100;               /* @kind other */ /* a side panel: above an opened picture and Reading Mode, below the opening */
 --bi-z-toast:150;               /* @kind other */ /* a toast: above a side panel, below the opening */
 --bi-toast-bottom:80px;         /* above the buttons along the bottom */
