@@ -14,13 +14,14 @@ import {
   matchLabels,
   SidePanel,
   TextInput,
+  toasts,
 } from '../../design-system'
 import { toOpened } from '../../library'
 import { useApi } from '../../useApi'
 import { CaptionFields } from '../CaptionFields'
 import drawerStyles from '../drawer-form.module.css'
 import { useLabelBox } from '../label-box'
-import { addLabel, savedLabel, type CaptionDraft, type Following } from './upload-flow'
+import { addedMessage, addLabel, savedLabel, type CaptionDraft, type Following } from './upload-flow'
 import { useUpload } from './useUpload'
 import styles from './upload.module.css'
 
@@ -43,7 +44,9 @@ const fieldHint = 'A field unlocks once enough people contribute to its label.'
     and the note to moderators. Wording beyond the prototype's is a placeholder until Justin's. */
 export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelProps) {
   const id = useId()
-  const upload = useUpload()
+  const upload = useUpload((picture) =>
+    toasts.show(addedMessage, picture === null ? null : { label: 'View', run: () => onOpen(picture) }),
+  )
   const { stage, caption, labels } = upload
   const box = useLabelBox()
   const typed = box.value
@@ -238,7 +241,7 @@ function StatusLine({ following, onOpen }: { following: Following | null; onOpen
     )
   let line: ReactNode = null
   if (following?.state === 'adding') line = 'Adding… It will be in the field in a moment.'
-  if (following?.state === 'live') line = <>Added. It&rsquo;s in the field now.{view(following.id)}</>
+  // Once it's live, a toast says so.
   if (following?.state === 'gone') line = 'It couldn’t be added. Try adding it again.'
   if (following?.state === 'slow') line = 'It’s taking longer than usual. It will be in the field once it’s ready.'
   if (following?.state === 'duplicate') line = <>{following.message}{view(following.id)}</>

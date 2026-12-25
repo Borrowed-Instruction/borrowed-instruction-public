@@ -1,0 +1,68 @@
+/* Always the same edge: the bottom, in the middle, clear of the buttons there. */
+.region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--bi-toast-bottom);
+  z-index: var(--bi-z-toast);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Black with white words, as the tooltips are. */
+.toast {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bi-space-11);
+  max-width: calc(100% - 2 * var(--bi-margin-page));
+  padding: var(--bi-space-8) var(--bi-space-11);
+  background: var(--bi-ink);
+  color: var(--bi-paper);
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  letter-spacing: var(--bi-track-sans);
+  line-height: var(--bi-leading-list);
+  opacity: 0;
+  transform: translateY(6px);
+  visibility: hidden;
+  transition:
+    opacity var(--bi-dur-toast-out) var(--bi-ease-toast),
+    transform var(--bi-dur-toast-out) var(--bi-ease-toast),
+    visibility 0s var(--bi-dur-toast-out);
+}
+
+.open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--bi-dur-toast-in) var(--bi-ease-toast),
+    transform var(--bi-dur-toast-in) var(--bi-ease-toast);
+}
+
+.action {
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--bi-paper);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The page's black focus ring wouldn't show on black. */
+.action:focus-visible {
+  outline-color: var(--bi-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .open {
+    transform: none;
+    transition: none;
+  }
+}

@@ -243,6 +243,9 @@ export function afterComplete(id: string, answer: CompleteUploadAnswer): Followi
   }
 }
 
+/** Said once a picture is in the library. */
+export const addedMessage = 'Added. It’s in the field now.'
+
 /** How often, and for how long, the panel asks after a picture being made (Sahor, 2026-12-06). */
 export const followEvery = 2_000
 export const followFor = 120_000

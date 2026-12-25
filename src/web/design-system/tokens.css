@@ -236,6 +236,11 @@
 --bi-space-field-end:140px;     /* below a field, clear of the dock */
 --bi-space-panel-error:12px;    /* above the error line in a panel's form */
 --bi-z-panel:100;               /* @kind other */ /* a side panel: above an opened picture and Reading Mode, below the opening */
+--bi-z-toast:150;               /* @kind other */ /* a toast: above a side panel, below the opening */
+--bi-toast-bottom:80px;         /* above the buttons along the bottom */
+--bi-dur-toast-in:.2s;          /* @kind other */
+--bi-dur-toast-out:.15s;        /* @kind other */
+--bi-ease-toast:cubic-bezier(.23,1,.32,1); /* @kind other */
 --bi-hint-bottom:70px;          /* the "Scroll to move" hint, above the dock */
 
 /* prose rhythm, in ems of the prose size */

@@ -105,10 +105,11 @@ function clock() {
 async function opened(mine: MyPictureAnswer = nobodysYet, answers: Partial<ContributeAnswers> = {}) {
   const { calls, made } = standIns({ mine: () => mine, ...answers })
   const time = clock()
-  const steps = new PictureContributions(7, cached, 'mei27', calls, time.timers)
+  const toasted: string[] = []
+  const steps = new PictureContributions(7, cached, 'mei27', calls, time.timers, (text) => toasted.push(text))
   await steps.load()
   made.length = 0
-  return { steps, made, time }
+  return { steps, made, time, toasted }
 }
 
 const refused = (status: number, message: string) => () => {
@@ -468,13 +469,15 @@ describe('changing a picture\'s details', () => {
   const arrows = (steps: PictureContributions) => arrowStep(right, holdsChanges(steps.state.detailsEdit))
 
   it('sends only what was changed, says so, and marks the form saved', async () => {
-    const { steps, made } = await opened()
+    const { steps, made, toasted } = await opened()
     typed(steps, { year: '1988' })
     expect(await steps.saveDetails()).toBe(true)
     expect(made).toEqual(['editDetails 7 {"year":{"value":"1988"}}'])
     expect(steps.state.details.year).toBe('1988')
     expect(steps.state.detailsEdit).toMatchObject({ saved: true, sending: false, problem: null, draft: { year: '1988' } })
-    expect(steps.state.feedback).toMatchObject({ at: 'picture', text: 'Details saved.' })
+    // A toast, so it's said even if the picture has been closed.
+    expect(toasted).toEqual(['Details saved.'])
+    expect(steps.state.feedback).toBeNull()
     expect(arrows(steps)).toBe(1)
   })
 

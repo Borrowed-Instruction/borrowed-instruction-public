@@ -23,6 +23,7 @@ import { detailMessages, detailsToSave, type EditDetailsAnswer, type EditDetails
 import type { LabelInUse, PictureAnswer, Reading } from '../../../shared/library'
 import { labelToAdd } from '../../../shared/uploads'
 import { ApiError } from '../../api'
+import { toasts } from '../../design-system/Toast/toasts'
 import { changesIn, editOf, hasChanges, holdsChanges, type DetailsDraft, type DetailsEdit } from './details-form'
 
 /** How long a feedback line shows, and so how long UNDO is offered: inside the database's 10 seconds. */
@@ -139,8 +140,18 @@ export class PictureContributions {
   private readonly me: string
   private readonly calls: ContributeCalls
   private readonly timers: Timers
+  private readonly announce: (text: string) => void
 
-  constructor(picture: number, cached: PictureAnswer, me: string, calls: ContributeCalls, timers: Timers = realTimers) {
+  /** `announce` shows a line that stays whether or not the picture is still open. */
+  constructor(
+    picture: number,
+    cached: PictureAnswer,
+    me: string,
+    calls: ContributeCalls,
+    timers: Timers = realTimers,
+    announce: (text: string) => void = (text) => toasts.show(text),
+  ) {
+    this.announce = announce
     this.picture = picture
     this.me = me
     this.calls = calls
@@ -537,7 +548,7 @@ export class PictureContributions {
       return refused(error instanceof ApiError && error.status < 500 ? error.message : detailMessages.failed)
     }
     this.set({ details: answer.details, detailsEdit: editOf(answer.details, true) })
-    this.say('picture', detailMessages.saved)
+    this.announce(detailMessages.saved)
     return true
   }
 
