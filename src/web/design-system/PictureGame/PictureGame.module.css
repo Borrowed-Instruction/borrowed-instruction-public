@@ -1,0 +1,195 @@
+.game {
+  container-type: inline-size;
+  margin-top: var(--bi-game-top);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--bi-game-answer);
+  align-items: center;
+  gap: var(--bi-space-16);
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, var(--bi-game-box)));
+  gap: var(--bi-space-10);
+}
+
+.box {
+  aspect-ratio: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--bi-border);
+  background: var(--bi-paper);
+  font: var(--type-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink-mid);
+  transition: border-color var(--bi-dur-state) ease;
+}
+
+.full,
+.over {
+  border-color: var(--bi-ink);
+}
+
+.piece {
+  display: block;
+  padding: 0;
+  border: none;
+  border-radius: var(--bi-radius);
+  background: var(--bi-grey-plate);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.piece img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.floating {
+  position: absolute;
+}
+
+.boxed {
+  width: 100%;
+  height: 100%;
+}
+
+.dragged {
+  z-index: 1;
+  cursor: grabbing;
+}
+
+.equals {
+  font: var(--type-body);
+  color: var(--bi-ink);
+}
+
+.result {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--bi-space-4);
+  min-width: 0;
+}
+
+.answer {
+  flex: 1;
+  min-width: 0;
+  height: var(--bi-game-answer-h);
+  padding: 0;
+  overflow: hidden;
+  background: var(--bi-paper);
+  border: var(--bi-border-ink);
+  border-radius: var(--bi-radius);
+  font: var(--type-micro);
+  letter-spacing: var(--bi-track-sans);
+  color: var(--bi-ink);
+}
+
+/* The plain words, "label" and "?"; a shared label is a button. */
+span.answer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.none {
+  border: var(--bi-border);
+  color: var(--bi-ink-mid);
+}
+
+.dashed {
+  border: var(--bi-border-dashed);
+  color: var(--bi-ink-mid);
+}
+
+.open {
+  cursor: pointer;
+}
+
+.reel {
+  display: block;
+  height: 100%;
+  transition: transform var(--bi-dur-slide) var(--bi-ease-matter);
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bi-space-2);
+  height: 100%;
+  padding: 0 var(--bi-space-4);
+}
+
+.wordText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrows {
+  display: flex;
+  flex-direction: column;
+}
+
+.arrow {
+  padding: var(--bi-space-1) var(--bi-space-2);
+  border: none;
+  background: none;
+  font-size: var(--bi-size-micro);
+  line-height: 1;
+  color: var(--bi-ink);
+  cursor: pointer;
+}
+
+.arrow:hover {
+  color: var(--bi-ink-mid);
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bi-space-10);
+  }
+
+  .boxes {
+    grid-template-columns: repeat(5, minmax(0, var(--bi-game-box)));
+    gap: var(--bi-space-8);
+  }
+
+  .result {
+    max-width: var(--bi-game-answer-max);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel {
+    transition: none;
+  }
+}

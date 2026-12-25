@@ -5,6 +5,7 @@ import { contributeApi, readingModeApi } from '../../api'
 import type { DrawnImage, LibraryImage } from '../../library'
 import { PictureContributions, type Contribution } from '../focus/contributing'
 import { useLabelBox } from '../label-box'
+import { pairIsFresh, type DrawnPair } from './drawn-pair'
 import { ReadingDraws, type DrawState } from './reading-draws'
 import styles from './ReadingMode.module.css'
 
@@ -15,20 +16,24 @@ type ReadingModeProps = {
   labels: string[]
   /** The signed-in person's username. */
   me: string
+  /** The pair behind Home, drawn for this person, or null: Reading Mode opened from Home goes on with it. */
+  pair: DrawnPair | null
+  /** Told each pair shown, for Home's background. */
+  onPair: (pair: DrawnPair) => void
   onExit: () => void
   onOpen: (id: number) => void
 }
 
 const nothing = () => () => undefined
 
-/** One visit's draws (reading-draws.ts), started at once and dropped when Reading Mode closes. */
-function useDraws(labels: number[]): { draws: ReadingDraws; state: DrawState } {
+/** One visit's draws (reading-draws.ts), started at once, with `pair` if there is one, and dropped when Reading Mode closes. */
+function useDraws(labels: number[], pair: DrawnPair | null): { draws: ReadingDraws; state: DrawState } {
   const key = labels.join(',')
   const draws = useMemo(() => new ReadingDraws(readingModeApi, key === '' ? [] : key.split(',').map(Number)), [key])
   useEffect(() => {
-    void draws.start()
+    void draws.open(key === '' ? pair : null)
     return () => draws.close()
-  }, [draws])
+  }, [draws, key, pair])
   const state = useSyncExternalStore(draws.subscribe, () => draws.state)
   return { draws, state }
 }
@@ -62,8 +67,14 @@ const Q = (t: string) => '“' + t + '”'
 /** Reading Mode: the screen split in two, each half a full-bleed picture you can pan and resize
     (smallest fits, largest fills). The server draws both (pull request 22), from the field it was opened
     in or the whole library. An explanation box at the top left; Write and Skip at the bottom right of each half. */
-export function ReadingMode({ field, labels, me, onExit, onOpen }: ReadingModeProps) {
-  const { draws, state } = useDraws(field.ids)
+export function ReadingMode({ field, labels, me, pair, onPair, onExit, onOpen }: ReadingModeProps) {
+  /* Only as it was on opening. An old pair is left: what's written on it might no longer count as a pair. */
+  const [first] = useState(() => (pair !== null && pairIsFresh(pair, Date.now()) ? pair : null))
+  const { draws, state } = useDraws(field.ids, first)
+  const { status, pictures: drawnPictures, at } = state
+  useEffect(() => {
+    if (status === 'ready') onPair({ pictures: drawnPictures, at })
+  }, [status, drawnPictures, at, onPair])
   const [showIntro, setShowIntro] = useState(true)
   const [writing, setWriting] = useState<number | null>(null)
   const [left, right] = state.pictures
