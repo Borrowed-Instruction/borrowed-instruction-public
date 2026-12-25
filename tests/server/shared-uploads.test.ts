@@ -19,6 +19,13 @@ import {
 const limits = { bytes: 26_214_400, pixels: 40_000_000, frames: 200 }
 const caption = { title: 'Untitled', creator: null, year: '1972', location: null, unknown: ['creator', 'location'], link: null, labels: [] }
 
+describe('an upload\'s year', () => {
+  it('is tidied, or refused', () => {
+    expect(completeUploadInput.parse({ ...caption, year: ' circa 1972 ' }).year).toBe('c. 1972')
+    for (const year of ['asdfgh', '9999']) expect(completeUploadInput.safeParse({ ...caption, year }).success).toBe(false)
+  })
+})
+
 describe('the types BI takes', () => {
   it('are JPEG, PNG and WebP: not GIF for now (Sahor, 2026-12-13), nor AVIF, HEIC or anything else', () => {
     expect(imageTypes).toEqual(['image/jpeg', 'image/png', 'image/webp'])

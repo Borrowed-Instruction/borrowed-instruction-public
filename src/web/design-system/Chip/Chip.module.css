@@ -33,6 +33,10 @@
   transition: var(--bi-transition-state);
 }
 
-.remove:hover {
+.remove:disabled {
+  cursor: default;
+}
+
+.remove:hover:not(:disabled) {
   color: var(--bi-ink);
 }

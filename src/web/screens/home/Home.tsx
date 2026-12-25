@@ -13,6 +13,7 @@ import {
   RankRow,
   SectionLink,
   TagButton,
+  useEscape,
   type WordImage,
 } from '../../design-system'
 import { api } from '../../api'
@@ -113,15 +114,8 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
     return () => row.removeEventListener('wheel', onWheel)
   }, [data.articles.length])
 
-  useEffect(() => {
-    /* With an article open over the index, Escape closes only the article. */
-    if (!allArticles || openArticle) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAllArticles(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [allArticles, openArticle])
+  /* With an article open over the index, Escape closes only the article. */
+  useEscape('screen', () => setAllArticles(false), allArticles && !openArticle)
 
   /* The index follows the scroll: the last section whose top has passed under the masthead, or the last one at the very end. */
   const spy = () => {

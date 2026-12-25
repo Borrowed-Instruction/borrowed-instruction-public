@@ -51,11 +51,13 @@
   padding: var(--bi-space-focus-top) var(--bi-focus-gutter) var(--bi-space-focus-end);
 }
 
-/* Each rail runs from the picture's top to the caption's bottom, and scrolls inside that height. The
-   rail adds nothing to the row's size (contain: size), so only the picture and its caption set it. */
+/* Each rail runs from the picture's top to the caption's bottom, less the room left under it, and
+   scrolls inside that height. The rail adds nothing to the row's size (contain: size), so only the
+   picture and its caption set it. */
 .rail {
   grid-row: 1 / 3;
   min-height: 0;
+  padding-bottom: var(--bi-space-focus-rail-end);
   contain: size;
   display: flex;
   flex-direction: column;
@@ -68,6 +70,12 @@
 
 .readings {
   grid-column: 3;
+}
+
+/* While Edit details' drawer is in the readings' place. They're hidden once it has slid over them. */
+.covered {
+  visibility: hidden;
+  transition: visibility 0s var(--bi-dur-panel);
 }
 
 .railHead {
@@ -205,17 +213,20 @@
   gap: var(--bi-space-3);
 }
 
-/* Suggestions open upwards, above "add a label", clear of +. */
+/* Suggestions open upwards, above "add a label": as wide as the box, wider for a long label. */
 .suggestions {
   position: absolute;
   bottom: calc(100% + var(--bi-space-2));
   left: 0;
-  right: 31px;
+  width: max-content;
+  min-width: var(--bi-focus-label-input-w);
+  max-width: 100%;
   z-index: 3;
 }
 
+/* Narrower only where the column has no room for it and +. */
 .labelInput {
-  flex: 1;
+  flex: 0 1 var(--bi-focus-label-input-w);
   min-width: 0;
   padding: var(--bi-space-3) var(--bi-space-5);
   border: var(--bi-border);
@@ -226,6 +237,10 @@
   letter-spacing: var(--bi-track-sans);
   outline: none;
   border-radius: var(--bi-radius);
+}
+
+.labelInput:read-only {
+  color: var(--bi-ink-mid);
 }
 
 .labelInput:focus {
@@ -281,22 +296,7 @@
 
 .flag {
   max-width: 420px;
-}
-
-.details {
-  max-width: 420px;
-}
-
-.detailsNote {
-  margin-bottom: var(--bi-space-10);
-}
-
-.optional {
-  font-family: var(--bi-font-sans);
-  font-size: var(--bi-size-micro);
-  letter-spacing: var(--bi-track-sans);
-  line-height: var(--bi-leading-micro);
-  color: var(--bi-ink-mid);
+  scroll-margin-bottom: var(--bi-space-8);
 }
 
 /* The label box's hint, and in its place what was just refused, in black as other problems are. */

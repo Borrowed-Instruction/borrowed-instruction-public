@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { resetInput } from '../../../shared/auth'
 import { accountApi } from '../../api'
 import { Button, Field, LinkButton, SidePanel, TextInput } from '../../design-system'
 import styles from './account.module.css'
@@ -13,7 +14,8 @@ type LoginPanelProps = {
 
 type Mode = 'login' | 'forgot' | 'sent'
 
-const looksLikeEmail = (value: string) => /.+@.+\..+/.test(value.trim())
+/** The API's own rule, so nothing it would refuse is sent. */
+const isEmail = (value: string) => resetInput.shape.email.safeParse(value.trim()).success
 
 /** Signing in, and asking for a link to choose a new password. In the alpha, accounts come only from invites, so
     there's no way to register here (decided 2026-11-28). Ported from the prototype's LoginPanel; the wording
@@ -24,6 +26,7 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [inEmail, setInEmail] = useState(false)
   const id = useId()
 
   /* A closed panel forgets the password, any error, and which part was showing. */
@@ -45,7 +48,7 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
 
   const signIn = async (event: FormEvent) => {
     event.preventDefault()
-    if (busy || !looksLikeEmail(email) || password === '') return
+    if (busy || !isEmail(email) || password === '') return
     setBusy(true)
     try {
       await accountApi.signIn(email.trim(), password)
@@ -61,7 +64,7 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
 
   const askForLink = async (event: FormEvent) => {
     event.preventDefault()
-    if (busy || !looksLikeEmail(email)) return
+    if (busy || !isEmail(email)) return
     setBusy(true)
     try {
       await accountApi.reset(email.trim())
@@ -75,13 +78,21 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
   }
 
   const emailField = (
-    <Field label="Email" htmlFor={`${id}-email`}>
+    <Field
+      label="Email"
+      htmlFor={`${id}-email`}
+      // Grey while it's still being typed, black once the field is left.
+      note={email.trim() !== '' && !isEmail(email) ? 'Give an email address, such as you@example.com.' : null}
+      problem={!inEmail}
+    >
       <TextInput
         id={`${id}-email`}
         type="email"
         autoComplete="email"
         value={email}
         placeholder="you@example.com"
+        onFocus={() => setInEmail(true)}
+        onBlur={() => setInEmail(false)}
         onChange={(e) => {
           setEmail(e.target.value)
           setError('')
@@ -112,7 +123,7 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
                 }}
               />
             </Field>
-            <Button full type="submit" disabled={busy || !looksLikeEmail(email) || password === ''}>
+            <Button full type="submit" disabled={busy || !isEmail(email) || password === ''}>
               Login
             </Button>
           </form>
@@ -133,7 +144,7 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
           <p className={styles.intro}>Type the email address you sign in with. We'll send it a link to choose a new password.</p>
           <form onSubmit={askForLink}>
             {emailField}
-            <Button full type="submit" disabled={busy || !looksLikeEmail(email)}>
+            <Button full type="submit" disabled={busy || !isEmail(email)}>
               Send the link
             </Button>
           </form>

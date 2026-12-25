@@ -13,14 +13,21 @@ type DropzoneProps = {
   problem?: string | null
   /** Called with the file dropped or chosen: the first, if several. The screen decides whether to take it. */
   onFile: (file: File) => void
+  /** While the form is being saved: no other file can be chosen. */
+  locked?: boolean
 }
 
 /** Takes one file by a drop or a click: a dashed zone that turns solid while a file is held over it, showing the
     chosen picture once there is one. */
-export function Dropzone({ preview, filename, accept, hint, problem, onFile }: DropzoneProps) {
+export function Dropzone({ preview, filename, accept, hint, problem, onFile, locked = false }: DropzoneProps) {
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const choose = () => input.current?.click()
+  const choose = () => {
+    if (!locked) input.current?.click()
+  }
+  const take = (file: File | undefined) => {
+    if (file && !locked) onFile(file)
+  }
   const hold = (event: DragEvent) => {
     event.preventDefault()
     setOver(true)
@@ -32,7 +39,8 @@ export function Dropzone({ preview, filename, accept, hint, problem, onFile }: D
         role="button"
         tabIndex={0}
         aria-label={preview ? `Replace ${filename ?? 'the picture'}` : 'Choose a picture'}
-        className={`${styles.zone} ${over ? styles.over : ''}`}
+        aria-disabled={locked}
+        className={`${styles.zone} ${over && !locked ? styles.over : ''}`}
         onClick={choose}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
@@ -49,8 +57,7 @@ export function Dropzone({ preview, filename, accept, hint, problem, onFile }: D
         onDrop={(event) => {
           event.preventDefault()
           setOver(false)
-          const file = event.dataTransfer.files[0]
-          if (file) onFile(file)
+          take(event.dataTransfer.files[0])
         }}
       >
         {preview ? (
@@ -75,7 +82,7 @@ export function Dropzone({ preview, filename, accept, hint, problem, onFile }: D
         onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
-          if (file) onFile(file)
+          take(file)
         }}
       />
       {problem && (

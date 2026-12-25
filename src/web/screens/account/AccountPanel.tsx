@@ -121,6 +121,7 @@ export function AccountPanel({ open, onClose, account, onChanged, onSignOut }: A
           <TextInput
             id={`${id}-handle`}
             autoComplete="username"
+            locked={busy}
             value={handle}
             onChange={(e) => {
               setHandle(e.target.value)
@@ -139,6 +140,7 @@ export function AccountPanel({ open, onClose, account, onChanged, onSignOut }: A
             id={`${id}-current`}
             type="password"
             autoComplete="current-password"
+            locked={busy}
             value={current}
             onChange={(e) => {
               setCurrent(e.target.value)
@@ -151,6 +153,7 @@ export function AccountPanel({ open, onClose, account, onChanged, onSignOut }: A
             id={`${id}-next`}
             type="password"
             autoComplete="new-password"
+            locked={busy}
             value={next}
             onChange={(e) => {
               setNext(e.target.value)
@@ -163,6 +166,7 @@ export function AccountPanel({ open, onClose, account, onChanged, onSignOut }: A
             id={`${id}-again`}
             type="password"
             autoComplete="new-password"
+            locked={busy}
             value={again}
             onChange={(e) => {
               setAgain(e.target.value)

@@ -13,6 +13,10 @@
     background var(--bi-dur-state) ease;
 }
 
+.zone[aria-disabled='true'] {
+  cursor: default;
+}
+
 .zone:focus-visible {
   outline: var(--bi-focus-ring);
   outline-offset: var(--bi-focus-offset);

@@ -208,6 +208,10 @@
   border-radius: var(--bi-radius);
 }
 
+.field:read-only {
+  color: var(--bi-ink-mid);
+}
+
 .labelField {
   flex: 1;
   min-width: 0;

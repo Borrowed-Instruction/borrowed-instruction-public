@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { imageTypes, type ImageType, type Limits, type Refusal } from '../../processor/src/contract.js'
 import { labelIsTooLong, labelTooLongMessage } from './labels.js'
 import { labelToSave } from './normaliser.js'
+import { readYear } from './year.js'
 
 export { imageTypes, type ImageType }
 
@@ -91,7 +92,7 @@ export const uploadParams = z.object({ id: z.string().regex(/^[1-9][0-9]{0,17}$/
 const noControl = (text: string) =>
   [...text].every((character) => {
     const code = character.codePointAt(0) ?? 0
-    return code >= 32 && code !== 127
+    return code >= 32 && (code < 127 || code > 159)
   })
 
 /**
@@ -111,7 +112,30 @@ export const savable = (text: string) => noControl(text) && wholeCharacters(text
 /** The first `most` characters, never cutting a pair in two. */
 const clip = (text: string, most: number) => [...text].slice(0, most).join('')
 
-const captionField = (most: number) => z.string().trim().min(1).max(most).refine(savable).nullable()
+/** A caption field: its length counted in characters, as the database and the panel count it. */
+const captionField = (most: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(10_000)
+    .refine((text) => [...text].length <= most)
+    .refine(savable)
+    .nullable()
+
+/** A year in one of the forms BI takes, as it'll be saved (year.ts). */
+const yearField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .transform((typed, context) => {
+    const read = readYear(typed)
+    if ('year' in read) return read.year
+    context.addIssue({ code: 'custom', message: read.problem })
+    return z.NEVER
+  })
+  .nullable()
 
 export const captionFields = ['title', 'creator', 'year', 'location'] as const
 
@@ -120,10 +144,11 @@ export const completeUploadInput = z
   .object({
     title: captionField(300),
     creator: captionField(300),
-    year: captionField(60),
+    year: yearField,
     location: captionField(300),
     unknown: z.array(z.enum(captionFields)).max(captionFields.length),
-    link: z.string().trim().min(1).max(2000).refine(savable).nullable(),
+    // What kind of link it is, and how long, the route says in words (link.ts).
+    link: z.string().trim().min(1).max(10_000).refine(savable).nullable(),
     labels: z.array(z.string().min(1).max(200)).max(20),
   })
   .strict()
@@ -152,10 +177,11 @@ export function labelToAdd(raw: string): { readonly label: UploadLabel } | { rea
   if (shown.includes('/')) return { problem: `"${clip(shown, 60)}": a label can't contain "/".` }
   // Three words at most: refused whole, never cut to three, which would save another label.
   if (labelIsTooLong(shown)) return { problem: labelTooLongMessage }
+  // Longer than the routes take as typed, however little of it would be kept.
+  if (shown.length > 200) return { problem: `"${clip(shown, 60)}…" is too long for a label.` }
   const text = labelToSave(shown)
   if (text === '') return { problem: `"${clip(shown, 60)}" has no words BI can keep.` }
   if (text.length > 100) return { problem: `"${clip(shown, 60)}…" is too long for a label.` }
-  // The input allows at most 200 characters, so the text as typed is kept whole.
   return { label: { text, raw: shown } }
 }
 

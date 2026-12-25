@@ -7,6 +7,8 @@ import { randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDatabase, sql, type Database, type Transaction } from '../../src/server/db/database.js'
+import { readLink } from '../../src/shared/link.js'
+import { readYear } from '../../src/shared/year.js'
 import {
   addOldLongLabel,
   addPerson,
@@ -290,6 +292,79 @@ describe('changing a picture\'s details', () => {
       { year: { from: '1987', to: '1988' } },
       { year: { from: '1988', to: '1989' } },
     ])
+  })
+})
+
+describe('the link', () => {
+  const web = async (link: string) =>
+    (await owner.query<{ ok: boolean }>('select private.link_is_a_web_address($1) as ok', [link])).rows[0]!.ok
+
+  it('is taken by the database in every form the API writes', async () => {
+    for (const typed of ['example.com', 'www.example.com/room', 'HTTP://Example.com', 'example.com:8080/x', 'https://münchen.de/a?b=c#d']) {
+      const read = readLink(typed)
+      expect(read, typed).toHaveProperty('link')
+      expect(await web((read as { link: string }).link), typed).toBe(true)
+    }
+  })
+
+  it('is refused by the database otherwise, and nothing is kept of the try', async () => {
+    for (const link of ['', 'asdf', 'https://asdf', 'https://', 'https://.com', 'https://a b.com', 'https://example.com/a b', 'https://ada@example.com', 'javascript:x.y']) {
+      expect(await web(link), link).toBe(false)
+    }
+    const [uploader, ada] = [await person(), await person()]
+    const image = await picture(uploader, { title: 'T' })
+    expect(await errorCodeOf(edit(ada, image, { link: 'https://asdf', title: 'New' }))).toBe('23514')
+    expect(await detailsOf(image)).toMatchObject({ title: 'T', link: null })
+    expect(await historyOf(image)).toEqual([])
+  })
+})
+
+describe('the year', () => {
+  const written = async (year: string) =>
+    (await owner.query<{ ok: boolean }>('select private.year_is_written_properly($1) as ok', [year])).rows[0]!.ok
+
+  it('is taken by the database in every form the API writes', async () => {
+    for (const typed of [
+      '1987', '734', 'circa 1920', 'AD 79', 'c. AD 200', '1920 CE', '450 BC', '450 BCE', '40000 BC', 'c. 15,000 BC',
+      '1920s', 'mid 1980s', 'late 1950s', '850s', '19th century', 'mid 19th century', '5th century BC', '30th century BC',
+      'before 1950', 'after 1920', 'before 3000 BC', '1970-75', 'c. 470 - c. 540', 'c. 1920-1930', '500-400 BC',
+      '90-80 BC', 'c. 500 - 400 BC', 'c. 90 - 80 BC', '500 - c. 400 BC', '150 BC - 50 BC', '470 BC - AD 14',
+      'AD 14-37', 'c. AD 14 - 37', 'AD 14 - c. 37', '14-37 CE', '14 AD - 37 AD',
+    ]) {
+      const read = readYear(typed)
+      expect(read, typed).toHaveProperty('year')
+      const { year } = read as { year: string }
+      expect(await written(year), year).toBe(true)
+    }
+  })
+
+  it('is refused by the database otherwise, one still to come included', async () => {
+    for (const year of [
+      '', 'asdfgh', '19', '0987', 'circa 1920', '1970-1975', '1925s', 'before 19', '1987 ', 'x 1987', '9999',
+      'c. 9999', '9990s', '90th century', '1987–9999', '2020–3000', '9999 CE', 'AD 2030 – 500 BC', 'AD 14–9999',
+    ]) {
+      expect(await written(year), JSON.stringify(year)).toBe(false)
+    }
+  })
+
+  it('can\'t be changed to anything else, and nothing is kept of the try', async () => {
+    const [uploader, ada] = [await person(), await person()]
+    const image = await picture(uploader, { title: 'T', year: '1987' })
+    for (const year of ['asdfgh', '9999']) expect(await errorCodeOf(edit(ada, image, { title: 'New', year })), year).toBe('23514')
+    expect(await detailsOf(image)).toMatchObject({ title: 'T', year: '1987' })
+    expect(await historyOf(image)).toEqual([])
+    expect(await edit(ada, image, { year: 'c. 1920' })).toBe('saved')
+  })
+
+  it('saved before the rule stays, and an operator can put it back', async () => {
+    const [uploader, ada] = [await person(), await person()]
+    const image = await picture(uploader, { title: 'T', year: 'some time ago' })
+    // Changing something else leaves it alone.
+    expect(await edit(ada, image, { title: 'New' })).toBe('saved')
+    expect(await edit(ada, image, { year: '1987' })).toBe('saved')
+    const [, change] = await historyOf(image)
+    await op('ops.revert_picture_edit($1, $2, $3)', [change!.id, 'Wrong.', 'sahor'])
+    expect((await detailsOf(image)).year).toBe('some time ago')
   })
 })
 

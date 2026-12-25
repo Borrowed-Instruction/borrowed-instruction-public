@@ -440,9 +440,23 @@ describe('completing and closing', () => {
     const { id } = await start(send, cookie)
     await send('POST', `/api/uploads/${id}/check`, cookie)
     await settled()
-    const response = await send('POST', `/api/uploads/${id}/complete`, cookie, { ...caption, link: 'ftp://example.com/x', labels: [label()] })
+    const labels = Array.from({ length: 7 }, () => label())
+    const response = await send('POST', `/api/uploads/${id}/complete`, cookie, { ...caption, labels })
     expect(response.status).toBe(400)
-    expect(((await response.json()) as { error: string }).error).toBe('A link starts with http:// or https://.')
+    expect(((await response.json()) as { error: string }).error).toBe('Give at most 6 labels.')
+  })
+
+  it('says a link isn\'t a web address before anything is saved', async () => {
+    const { cookie } = await curator()
+    const { send, settled } = api(processor().client)
+    const { id } = await start(send, cookie)
+    await send('POST', `/api/uploads/${id}/check`, cookie)
+    await settled()
+    for (const link of ['ftp://example.com/x', 'my holiday photos']) {
+      const response = await send('POST', `/api/uploads/${id}/complete`, cookie, { ...caption, link, labels: [label()] })
+      expect(response.status).toBe(400)
+      expect(((await response.json()) as { error: string }).error).toBe('Give a web address, such as https://example.com.')
+    }
   })
 
   it('closes the caller\'s draft, answering the same whether or not there was one', async () => {

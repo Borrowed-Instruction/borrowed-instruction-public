@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { Definition } from '../../../shared/definitions'
+import { searchProblem } from '../../../shared/library'
 import { api } from '../../api'
 import { abbreviate, Board, Definitions, EmptyState, LabelIndex, TagButton, waitingWords, type RearrangeMode } from '../../design-system'
 import type { FieldResult, LibraryImage } from '../../library'
@@ -83,10 +84,7 @@ export function Field({ scrollRef, terms, result, openLabels, selected, onToggle
 
   let empty: ReactNode
   if (result === null || result.state === 'loading') empty = <EmptyState>Loading…</EmptyState>
-  else if (result.state === 'failed')
-    empty = (
-      <EmptyState>{result.status === 400 ? 'A search holds one to five labels.' : "This search can't be shown right now. Try again in a moment."}</EmptyState>
-    )
+  else if (result.state === 'failed') empty = <EmptyState>{searchProblem(terms) ?? "This search can't be shown right now. Try again in a moment."}</EmptyState>
   else if (result.data.kind === 'choose') {
     const { term, options } = result.data
     empty = (

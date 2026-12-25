@@ -1,91 +1,54 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import type { EditDetailsInput, PictureCaption } from '../../../shared/details'
-import type { CaptionField } from '../../../shared/library'
-import { Button, Field, TextInput, UnknownToggle } from '../../design-system'
-import { captionRows } from '../caption-rows'
-import { changesIn, draftOf, hasChanges, type DetailsDraft } from './details-form'
-import styles from './ImageFocus.module.css'
+import { useId, type FormEvent } from 'react'
+import { Button, FeedbackLine } from '../../design-system'
+import { CaptionFields } from '../CaptionFields'
+import { wrongBox } from '../caption-rows'
+import drawerStyles from '../drawer-form.module.css'
+import { changesIn, hasChanges, savedText, withField, type DetailsDraft, type DetailsEdit } from './details-form'
 
 type DetailsFormProps = {
-  details: PictureCaption
-  /** Sends the changed fields. Resolves true once they're saved. */
-  onSave: (change: EditDetailsInput) => Promise<boolean>
-  onDone: () => void
-  /** Why it wasn't saved, shown above Save. */
-  feedback: ReactNode
+  /** The form as it stands, which the picture's steps keep (contributing.ts). */
+  edit: DetailsEdit
+  onChange: (draft: DetailsDraft) => void
+  onSave: () => void
 }
 
 /**
- * Edit details, under the caption: the upload panel's five fields, filled with what the picture says
- * now. Anyone signed in may change them (pull request 26). Save is off until something changed.
+ * Edit details, in the right-hand drawer: the Add an image drawer's fields (CaptionFields), filled with
+ * what the picture says now. Anyone signed in may change them (pull request 26). Save is off until
+ * something changed, and the fields are locked while it's saved. It holds nothing itself, so a drawer
+ * closed and opened again shows the same save.
  */
-export function DetailsForm({ details, onSave, onDone, feedback }: DetailsFormProps) {
+export function DetailsForm({ edit, onChange, onSave }: DetailsFormProps) {
   const id = useId()
-  // What the picture said when the form opened: what's compared with, so a field nobody touched is never sent.
-  const [from] = useState(details)
-  const [draft, setDraft] = useState<DetailsDraft>(() => draftOf(details))
-  const [sending, setSending] = useState(false)
-  const change = changesIn(draft, from)
-  const ready = hasChanges(change) && !sending
-
-  const toggleUnknown = (field: CaptionField) =>
-    setDraft((d) => ({
-      ...d,
-      [field]: '',
-      unknown: d.unknown.includes(field) ? d.unknown.filter((f) => f !== field) : [...d.unknown, field],
-    }))
+  const changed = hasChanges(changesIn(edit.draft, edit.from))
+  const saved = savedText(edit.from)
+  const ready = !edit.sending && changed && wrongBox(edit.draft, saved) === null
 
   const save = (event: FormEvent) => {
     event.preventDefault()
-    if (!ready) return
-    setSending(true)
-    void onSave(change).then((saved) => {
-      setSending(false)
-      if (saved) onDone()
-    })
+    if (ready) onSave()
   }
 
   return (
-    <form className={styles.details} onSubmit={save} aria-label="Edit details">
-      <p className={`${styles.note} ${styles.detailsNote}`}>Labels are changed on the left.</p>
-      {captionRows.map(({ field, label, placeholder }) => {
-        const unknown = draft.unknown.includes(field)
-        return (
-          <Field
-            key={field}
-            label={label}
-            htmlFor={`${id}-${field}`}
-            action={<UnknownToggle on={unknown} onToggle={() => toggleUnknown(field)} label={`${label} unknown`} />}
-          >
-            {/* No maxLength: a long paste is refused in words, never cut short. */}
-            <TextInput
-              id={`${id}-${field}`}
-              locked={unknown}
-              value={unknown ? 'Unknown' : draft[field]}
-              placeholder={placeholder}
-              onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
-            />
-          </Field>
-        )
-      })}
-      <Field label="Link" htmlFor={`${id}-link`} action={<span className={styles.optional}>optional</span>}>
-        <TextInput
-          id={`${id}-link`}
-          inputMode="url"
-          value={draft.link}
-          placeholder="where the source can be found"
-          onChange={(e) => setDraft((d) => ({ ...d, link: e.target.value }))}
-        />
-      </Field>
-      {feedback && <div className={styles.feedback}>{feedback}</div>}
-      <div className={styles.warningButtons}>
-        <Button size="sm" type="submit" disabled={!ready}>
-          Save
-        </Button>
-        <Button size="sm" variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
+    // noValidate: the link is refused in BI's words, not the browser's.
+    <form onSubmit={save} aria-label="Edit details" aria-busy={edit.sending} noValidate>
+      <p className={drawerStyles.intro}>Labels are changed on the left.</p>
+      <CaptionFields
+        id={id}
+        values={edit.draft}
+        onChange={(field, value) => onChange(withField(edit.draft, field, value))}
+        locked={edit.sending}
+        saved={saved}
+      />
+      <Button full type="submit" disabled={!ready}>
+        {edit.sending ? 'Saving…' : 'Save'}
+      </Button>
+      {/* Once what was typed is put back, there's nothing it's about. */}
+      {edit.problem !== null && changed && (
+        <div className={drawerStyles.said}>
+          <FeedbackLine text={edit.problem} />
+        </div>
+      )}
     </form>
   )
 }

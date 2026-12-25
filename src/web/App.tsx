@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { searchQuery, searchTerms } from '../shared/library'
 import { accountApi, api } from './api'
-import { AccountButton, Button, Dock, EmptyState, IconButton, Loader, Masthead, RearrangeControl, type RearrangeMode } from './design-system'
+import { AccountButton, Button, Dock, EmptyState, IconButton, Loader, Masthead, RearrangeControl, Toaster, type RearrangeMode } from './design-system'
 import { ActivityPage } from './screens/activity/ActivityPage'
 import { ActivityPanel } from './screens/activity/ActivityPanel'
 import { AccountMenu } from './screens/account/AccountMenu'
@@ -224,7 +224,7 @@ export default function App() {
         <MyField
           scrollRef={ownRef}
           result={mine.result}
-          searching={ownTerms.length > 0}
+          terms={ownTerms}
           onChoose={(term, label) => setOwnQuery(ownTerms.map((t) => (t === term ? label : t)).join(' / '))}
           onOpen={openFromBoard}
           onNearEnd={mine.loadMore}
@@ -390,6 +390,7 @@ export default function App() {
           }}
         />
       )}
+      <Toaster />
       {!loaded && <Loader images={loaderImages} onDone={() => setLoaded(true)} />}
     </div>
   )

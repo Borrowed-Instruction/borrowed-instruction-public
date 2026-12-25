@@ -14,13 +14,14 @@ import {
   matchLabels,
   SidePanel,
   TextInput,
-  UnknownToggle,
+  toasts,
 } from '../../design-system'
 import { toOpened } from '../../library'
 import { useApi } from '../../useApi'
-import { captionRows } from '../caption-rows'
+import { CaptionFields } from '../CaptionFields'
+import drawerStyles from '../drawer-form.module.css'
 import { useLabelBox } from '../label-box'
-import { addLabel, savedLabel, type CaptionDraft, type CaptionField, type Following } from './upload-flow'
+import { addedMessage, addLabel, savedLabel, type CaptionDraft, type Following } from './upload-flow'
 import { useUpload } from './useUpload'
 import styles from './upload.module.css'
 
@@ -43,7 +44,9 @@ const fieldHint = 'A field unlocks once enough people contribute to its label.'
     and the note to moderators. Wording beyond the prototype's is a placeholder until Justin's. */
 export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelProps) {
   const id = useId()
-  const upload = useUpload()
+  const upload = useUpload((picture) =>
+    toasts.show(addedMessage, picture === null ? null : { label: 'View', run: () => onOpen(picture) }),
+  )
   const { stage, caption, labels } = upload
   const box = useLabelBox()
   const typed = box.value
@@ -52,9 +55,11 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
   const [labelProblem, setLabelProblem] = useState<string | null>(null)
 
   const full = labels.length >= uploadLabelsMax
-  const hits = suggesting ? matchLabels(labelsInUse, typed, labels) : []
+  const hits = suggesting && !upload.adding ? matchLabels(labelsInUse, typed, labels) : []
 
   const give = (text: string) => {
+    // Enter still reaches a locked box: a label given now would miss what's being sent, and be cleared with it.
+    if (upload.adding) return
     const added = addLabel(labels, text)
     if (added === null) return
     if ('problem' in added) {
@@ -93,12 +98,6 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
   }
 
   const setField = (field: keyof CaptionDraft, value: string) => upload.setCaption((c) => ({ ...c, [field]: value }))
-  const toggleUnknown = (field: CaptionField) =>
-    upload.setCaption((c) => ({
-      ...c,
-      [field]: '',
-      unknown: c.unknown.includes(field) ? c.unknown.filter((f) => f !== field) : [...c.unknown, field],
-    }))
 
   const duplicateOf = stage.stage === 'duplicate' ? stage.duplicateOf : null
   const existing = useApi(duplicateOf === null ? null : `picture:${duplicateOf}`, (signal) => api.picture(duplicateOf ?? 0, { signal }))
@@ -109,7 +108,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
 
   return (
     <SidePanel title="Add an image" open={open} onClose={onClose}>
-      <p className={styles.intro}>It goes into the field at once. Every curator sees what was added and can flag it for the moderators.</p>
+      <p className={drawerStyles.intro}>It goes into the field at once. Every curator sees what was added and can flag it for the moderators.</p>
       <Dropzone
         preview={upload.chosen?.preview ?? null}
         filename={upload.chosen?.file.name ?? null}
@@ -117,6 +116,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
         hint={`JPEG, PNG or WebP, under ${megabytes} MB`}
         problem={stage.stage === 'refused' || stage.stage === 'blocked' ? stage.message : null}
         onFile={upload.choose}
+        locked={upload.adding}
       />
       {(stage.stage === 'sending' || stage.stage === 'checking') && (
         <p className={styles.checking} role="status">
@@ -138,37 +138,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
         />
       )}
 
-      {captionRows.map(({ field, label, placeholder }) => {
-        const unknown = caption.unknown.includes(field)
-        return (
-          <Field
-            key={field}
-            label={label}
-            htmlFor={`${id}-${field}`}
-            action={<UnknownToggle on={unknown} onToggle={() => toggleUnknown(field)} label={`${label} unknown`} />}
-          >
-            <TextInput
-              id={`${id}-${field}`}
-              locked={unknown}
-              value={unknown ? 'Unknown' : caption[field]}
-              placeholder={placeholder}
-              maxLength={field === 'year' ? 60 : 300}
-              onChange={(e) => setField(field, e.target.value)}
-            />
-          </Field>
-        )
-      })}
-      <Field label="Link" htmlFor={`${id}-link`} action={<span className={styles.optional}>optional</span>}>
-        <TextInput
-          id={`${id}-link`}
-          type="url"
-          inputMode="url"
-          value={caption.link}
-          placeholder="where the source can be found"
-          maxLength={2000}
-          onChange={(e) => setField('link', e.target.value)}
-        />
-      </Field>
+      <CaptionFields id={id} values={caption} onChange={setField} locked={upload.adding} />
 
       <Field
         label="Labels"
@@ -190,6 +160,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
                     upload.setLabels(labels.filter((_, j) => j !== i))
                     setLabelProblem(null)
                   }}
+                  locked={upload.adding}
                 />
               )
             })}
@@ -200,7 +171,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
             id={`${id}-label`}
             value={typed}
             disabled={full}
-            maxLength={200}
+            locked={upload.adding}
             placeholder={full ? `${uploadLabelsMax} is the limit` : 'what is it about? up to three words'}
             role="combobox"
             aria-expanded={hits.length > 0}
@@ -227,7 +198,7 @@ export function UploadPanel({ open, onClose, labelsInUse, onOpen }: UploadPanelP
               }}
             />
           </div>
-          <Button variant="secondary" disabled={full} onClick={() => give(typed)} aria-label="Add label" className={styles.addLabel}>
+          <Button variant="secondary" disabled={full || upload.adding} onClick={() => give(typed)} aria-label="Add label" className={styles.addLabel}>
             +
           </Button>
         </div>
@@ -270,7 +241,7 @@ function StatusLine({ following, onOpen }: { following: Following | null; onOpen
     )
   let line: ReactNode = null
   if (following?.state === 'adding') line = 'Adding… It will be in the field in a moment.'
-  if (following?.state === 'live') line = <>Added. It&rsquo;s in the field now.{view(following.id)}</>
+  // Once it's live, a toast says so.
   if (following?.state === 'gone') line = 'It couldn’t be added. Try adding it again.'
   if (following?.state === 'slow') line = 'It’s taking longer than usual. It will be in the field once it’s ready.'
   if (following?.state === 'duplicate') line = <>{following.message}{view(following.id)}</>

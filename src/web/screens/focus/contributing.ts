@@ -23,6 +23,8 @@ import { detailMessages, detailsToSave, type EditDetailsAnswer, type EditDetails
 import type { LabelInUse, PictureAnswer, Reading } from '../../../shared/library'
 import { labelToAdd } from '../../../shared/uploads'
 import { ApiError } from '../../api'
+import { toasts } from '../../design-system/Toast/toasts'
+import { changesIn, editOf, hasChanges, holdsChanges, type DetailsDraft, type DetailsEdit } from './details-form'
 
 /** How long a feedback line shows, and so how long UNDO is offered: inside the database's 10 seconds. */
 export const feedbackMs = 5000
@@ -49,8 +51,8 @@ export type ShownLabel = LabelInUse & { readonly mine: boolean; readonly request
 /** A reading as this person sees it: theirs, whether they like it, and whether they've flagged it. */
 export type ShownReading = Reading & { readonly mine: boolean; readonly liked: boolean; readonly flagged: boolean }
 
-/** Where a feedback line shows: beside what caused it. 'details' is beside Save in Edit details. */
-export type Spot = 'label' | 'picture' | 'details' | 'composer' | 'thread' | `reading:${number}`
+/** Where a feedback line shows: beside what caused it. */
+export type Spot = 'label' | 'picture' | 'composer' | 'thread' | `reading:${number}`
 
 export type Feedback = {
   /** Changes with each line, so a screen can tell one from the next. */
@@ -63,6 +65,9 @@ export type Feedback = {
   readonly retry: boolean
 }
 
+/** What a reason box under a picture's labels or readings is about. */
+export type ReasonFor = `removal:${number}` | `reading:${number}`
+
 export type Contribution = {
   /** What this person has done on it has loaded: until then, nothing can be done. */
   readonly known: boolean
@@ -74,6 +79,10 @@ export type Contribution = {
   readonly readings: readonly ShownReading[]
   /** Its details, as this person last saw them. */
   readonly details: PictureCaption
+  /** Edit details, as typed, with its save: null until it's first opened. */
+  readonly detailsEdit: DetailsEdit | null
+  /** The flags and removal requests on their way: the box for one stays locked, however often it's opened. */
+  readonly sendingReasons: ReadonlySet<ReasonFor>
   readonly feedback: Feedback | null
   /** They deleted it: the picture closes. */
   readonly deleted: boolean
@@ -131,8 +140,18 @@ export class PictureContributions {
   private readonly me: string
   private readonly calls: ContributeCalls
   private readonly timers: Timers
+  private readonly announce: (text: string) => void
 
-  constructor(picture: number, cached: PictureAnswer, me: string, calls: ContributeCalls, timers: Timers = realTimers) {
+  /** `announce` shows a line that stays whether or not the picture is still open. */
+  constructor(
+    picture: number,
+    cached: PictureAnswer,
+    me: string,
+    calls: ContributeCalls,
+    timers: Timers = realTimers,
+    announce: (text: string) => void = (text) => toasts.show(text),
+  ) {
+    this.announce = announce
     this.picture = picture
     this.me = me
     this.calls = calls
@@ -145,6 +164,8 @@ export class PictureContributions {
       labels: cached.labels.map((label) => ({ ...label, mine: false, requested: false })),
       readings: cached.readings.map((reading) => ({ ...reading, mine: false, liked: false, flagged: false })),
       details: cached.picture,
+      detailsEdit: null,
+      sendingReasons: new Set(),
       feedback: null,
       deleted: false,
     }
@@ -177,6 +198,13 @@ export class PictureContributions {
     this.timer = this.timers.set(() => {
       if (this.current.feedback?.key === key) this.quiet()
     }, feedbackMs)
+  }
+
+  private reasonSending(about: ReasonFor, on: boolean): void {
+    const next = new Set(this.current.sendingReasons)
+    if (on) next.add(about)
+    else next.delete(about)
+    this.set({ sendingReasons: next })
   }
 
   /** Takes the feedback line away. */
@@ -305,17 +333,21 @@ export class PictureContributions {
 
   /** Asks for someone else's label to come off, with why. It shows "in review" after. */
   async askRemoval(label: number, reason: string): Promise<boolean> {
-    if (!this.current.known) return false
+    const about = `removal:${label}` as const
+    if (!this.current.known || this.current.sendingReasons.has(about)) return false
     const checked = reasonToSave(reason)
     if ('problem' in checked) {
       this.say('label', checked.problem)
       return false
     }
+    this.reasonSending(about, true)
     try {
       await this.calls.askRemoval(this.picture, label, checked.text)
     } catch (error) {
       this.say('label', inWords(error))
       return false
+    } finally {
+      this.reasonSending(about, false)
     }
     this.set({ labels: this.current.labels.map((shown) => (shown.id === label ? { ...shown, requested: true } : shown)) })
     return true
@@ -450,6 +482,7 @@ export class PictureContributions {
     const shown = this.current.readings.find((one) => one.id === reading)
     if (!this.current.known || shown === undefined || shown.mine) return false
     const at = `reading:${reading}` as const
+    if (this.current.sendingReasons.has(at)) return false
     if (shown.flagged) {
       this.say(at, 'You’ve flagged this already.')
       return false
@@ -459,42 +492,63 @@ export class PictureContributions {
       this.say(at, checked.problem)
       return false
     }
+    this.reasonSending(at, true)
     try {
       await this.calls.flag(this.picture, { reading }, checked.text)
     } catch (error) {
       this.say(at, inWords(error))
       return false
+    } finally {
+      this.reasonSending(at, false)
     }
     this.set({ readings: this.current.readings.map((one) => (one.id === reading ? { ...one, flagged: true } : one)) })
     this.say(at, 'Flagged. The moderators will look at it.')
     return true
   }
 
-  /** Says again that a reading is flagged, when they pick Flag on one they've flagged. */
-  alreadyFlagged(reading: number): void {
-    this.say(`reading:${reading}`, 'You’ve flagged this already.')
+  /** Says again that the picture, or a reading on it, is flagged, when they pick Flagged in its menu. */
+  alreadyFlagged(reading?: number): void {
+    this.say(reading === undefined ? 'picture' : `reading:${reading}`, 'You’ve flagged this already.')
   }
 
-  /** Changes the picture's details: only the fields given. Anyone signed in may. */
-  async editDetails(change: EditDetailsInput): Promise<boolean> {
-    if (!this.current.known || this.pending.has('details')) return false
-    const checked = detailsToSave(change)
-    if ('problem' in checked) {
-      this.say('details', checked.problem)
+  /** Opening Edit details: the form as it was if it holds something that would be lost, and otherwise afresh. */
+  openDetails(): void {
+    if (!this.current.known || holdsChanges(this.current.detailsEdit)) return
+    this.set({ detailsEdit: editOf(this.current.details) })
+  }
+
+  /** Typing in Edit details. Nothing changes while it's being saved. */
+  typeDetails(draft: DetailsDraft): void {
+    const edit = this.current.detailsEdit
+    if (edit === null || edit.sending) return
+    this.set({ detailsEdit: { ...edit, draft, saved: false } })
+  }
+
+  /**
+   * Save, in Edit details: changes the picture's details, sending only the fields that differ. Anyone
+   * signed in may. What was typed stays, with why, if it isn't taken.
+   */
+  async saveDetails(): Promise<boolean> {
+    const edit = this.current.detailsEdit
+    if (!this.current.known || edit === null || edit.sending) return false
+    const change = changesIn(edit.draft, edit.from)
+    if (!hasChanges(change)) return false
+    const refused = (problem: string) => {
+      this.set({ detailsEdit: { ...edit, sending: false, problem } })
       return false
     }
-    this.pending.add('details')
+    const checked = detailsToSave(change)
+    if ('problem' in checked) return refused(checked.problem)
+    this.set({ detailsEdit: { ...edit, sending: true, problem: null } })
+    let answer: EditDetailsAnswer
     try {
-      const answer = await this.calls.editDetails(this.picture, change)
-      this.set({ details: answer.details })
+      answer = await this.calls.editDetails(this.picture, change)
     } catch (error) {
       // The API's own words, or a plain line when it couldn't be reached or failed.
-      this.say('details', error instanceof ApiError && error.status < 500 ? error.message : detailMessages.failed)
-      return false
-    } finally {
-      this.pending.delete('details')
+      return refused(error instanceof ApiError && error.status < 500 ? error.message : detailMessages.failed)
     }
-    this.say('picture', detailMessages.saved)
+    this.set({ details: answer.details, detailsEdit: editOf(answer.details, true) })
+    this.announce(detailMessages.saved)
     return true
   }
 

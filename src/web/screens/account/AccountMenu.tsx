@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MenuButton, MenuList, type MenuItem } from '../../design-system'
+import { MenuButton, MenuList, useEscape, type MenuItem } from '../../design-system'
 import styles from './account.module.css'
 
 /** The dock's ≡ for someone signed in, opening its list upwards, as in the prototype's Dock. A press outside it, or
@@ -7,20 +7,16 @@ import styles from './account.module.css'
 export function AccountMenu({ items, count }: { items: readonly MenuItem[]; count?: number }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  useEscape('menu', () => setOpen(false), open)
 
   useEffect(() => {
     if (!open) return
     const off = (event: MouseEvent) => {
       if (ref.current && event.target instanceof Node && !ref.current.contains(event.target)) setOpen(false)
     }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
     document.addEventListener('mousedown', off)
-    document.addEventListener('keydown', escape)
     return () => {
       document.removeEventListener('mousedown', off)
-      document.removeEventListener('keydown', escape)
     }
   }, [open])
 

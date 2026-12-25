@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { api } from '../../api'
-import { ArticleBlock, ArticleCard, EmptyState, ExitButton, MoreTile, PageTitle } from '../../design-system'
+import { ArticleBlock, ArticleCard, EmptyState, ExitButton, MoreTile, PageTitle, useEscape } from '../../design-system'
 import { toArticleBody, type Article } from '../../library'
 import { useApi } from '../../useApi'
 import { reveal } from '../reveal'
@@ -47,13 +47,7 @@ export function ArticleView({ article, articles, onOpenArticle, onAll, onClose }
     return () => row.removeEventListener('wheel', onWheel)
   }, [])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape('screen', onClose)
 
   return (
     <div ref={pageRef} className={styles.page}>

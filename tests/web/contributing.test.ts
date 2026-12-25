@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 import type { AddLabelAnswer, MyPictureAnswer } from '../../src/shared/contributing'
 import type { LabelInUse, PictureAnswer, Reading } from '../../src/shared/library'
 import { ApiError } from '../../src/web/api'
+import { arrowStep } from '../../src/web/screens/focus/browse'
 import { feedbackMs, labelAddedLine, PictureContributions, type ContributeCalls } from '../../src/web/screens/focus/contributing'
+import { holdsChanges, type DetailsDraft } from '../../src/web/screens/focus/details-form'
 
 /** What each stand-in call answers, or throws. */
 type ContributeAnswers = { [K in keyof ContributeCalls]: (...args: Parameters<ContributeCalls[K]>) => unknown }
@@ -103,10 +105,11 @@ function clock() {
 async function opened(mine: MyPictureAnswer = nobodysYet, answers: Partial<ContributeAnswers> = {}) {
   const { calls, made } = standIns({ mine: () => mine, ...answers })
   const time = clock()
-  const steps = new PictureContributions(7, cached, 'mei27', calls, time.timers)
+  const toasted: string[] = []
+  const steps = new PictureContributions(7, cached, 'mei27', calls, time.timers, (text) => toasted.push(text))
   await steps.load()
   made.length = 0
-  return { steps, made, time }
+  return { steps, made, time, toasted }
 }
 
 const refused = (status: number, message: string) => () => {
@@ -256,6 +259,19 @@ describe('Edit labels', () => {
     expect(made).toEqual(['askRemoval 7 2 Not what it shows.'])
     expect(steps.state.labels.find((l) => l.id === 2)?.requested).toBe(true)
   })
+
+  it('sends one request for a label at a time, and says it\'s on its way until it\'s answered', async () => {
+    let fail: (error: unknown) => void = () => undefined
+    const { steps, made } = await opened(nobodysYet, { askRemoval: () => new Promise((_, reject) => (fail = reject)) })
+    const first = steps.askRemoval(2, 'Not what it shows.')
+    // A box closed and opened again reads this, so it stays locked, and nothing is sent twice.
+    expect(steps.state.sendingReasons.has('removal:2')).toBe(true)
+    expect(await steps.askRemoval(2, 'Again.')).toBe(false)
+    expect(made).toHaveLength(1)
+    fail(new TypeError('offline'))
+    expect(await first).toBe(false)
+    expect(steps.state.sendingReasons.size).toBe(0)
+  })
 })
 
 describe('readings', () => {
@@ -348,6 +364,8 @@ describe('flagging and deleting the picture', () => {
     expect(made).toEqual(['flag 7 {} Not a picture.'])
     expect(steps.state.flagged).toBe(true)
     expect(steps.state.feedback).toMatchObject({ at: 'picture', text: 'Flagged. The moderators will look at it.', undo: false })
+    steps.alreadyFlagged()
+    expect(steps.state.feedback).toMatchObject({ at: 'picture', text: 'You’ve flagged this already.' })
     const own = await opened({ ...nobodysYet, uploadedByMe: true })
     expect(await own.steps.flag('Mine.')).toBe(false)
   })
@@ -402,6 +420,18 @@ describe('flagging a reading', () => {
     expect(made).toHaveLength(1)
   })
 
+  it('sends one flag for a reading at a time', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    const { steps, made } = await opened(nobodysYet, { flag: () => new Promise((resolve) => (answer = resolve)) })
+    const first = steps.flagReading(10, 'Unkind.')
+    expect(steps.state.sendingReasons.has('reading:10')).toBe(true)
+    expect(await steps.flagReading(10, 'Again.')).toBe(false)
+    answer({ flagged: true })
+    expect(await first).toBe(true)
+    expect(made).toHaveLength(1)
+    expect(steps.state.sendingReasons.size).toBe(0)
+  })
+
   it('never flags their own, and says why one wasn\'t saved', async () => {
     const mine = { ...nobodysYet, myReadings: [reading(11, 'mei27')] }
     const { steps, made } = await opened(mine, { flag: refused(429, 'That\'s as many flags as you can raise today.') })
@@ -413,34 +443,145 @@ describe('flagging a reading', () => {
   })
 })
 
-describe('changing the details', () => {
-  it('sends only what changed, shows the answer at once, and says it\'s saved', async () => {
-    const { steps, made } = await opened()
-    expect(await steps.editDetails({ year: { value: '1988' } })).toBe(true)
+describe('changing a picture\'s details', () => {
+  /** Edit details, opened, with these fields typed into. */
+  const typed = (steps: PictureContributions, fields: Partial<DetailsDraft>) => {
+    steps.openDetails()
+    const edit = steps.state.detailsEdit
+    if (edit === null) throw new Error('not opened')
+    steps.typeDetails({ ...edit.draft, ...fields })
+  }
+  /** A save that answers when told to. */
+  const slow = () => {
+    let answer: (details: unknown) => void = () => undefined
+    let fail: (error: unknown) => void = () => undefined
+    const call = () =>
+      new Promise((resolve, reject) => {
+        answer = (details) => resolve({ details })
+        fail = reject
+      })
+    return { call, answer: (details: unknown) => answer(details), fail: (error: unknown) => fail(error) }
+  }
+  const saved = { ...nobodysYet.details, year: '1988' }
+  const offline = () => new TypeError('offline')
+  const couldNot = 'This couldn\'t be saved. Try again in a moment.'
+  const right = { key: 'ArrowRight', ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, repeat: false, target: null }
+  const arrows = (steps: PictureContributions) => arrowStep(right, holdsChanges(steps.state.detailsEdit))
+
+  it('sends only what was changed, says so, and marks the form saved', async () => {
+    const { steps, made, toasted } = await opened()
+    typed(steps, { year: '1988' })
+    expect(await steps.saveDetails()).toBe(true)
     expect(made).toEqual(['editDetails 7 {"year":{"value":"1988"}}'])
     expect(steps.state.details.year).toBe('1988')
-    expect(steps.state.feedback).toMatchObject({ at: 'picture', text: 'Details saved.' })
+    expect(steps.state.detailsEdit).toMatchObject({ saved: true, sending: false, problem: null, draft: { year: '1988' } })
+    // A toast, so it's said even if the picture has been closed.
+    expect(toasted).toEqual(['Details saved.'])
+    expect(steps.state.feedback).toBeNull()
+    expect(arrows(steps)).toBe(1)
   })
 
-  it('says what\'s wrong before sending', async () => {
+  it('sends an emptied field as unknown', async () => {
     const { steps, made } = await opened()
-    expect(await steps.editDetails({ link: { value: 'javascript:alert(1)' } })).toBe(false)
-    expect(steps.state.feedback).toMatchObject({ at: 'details', text: 'The link must start with http:// or https://.' })
-    expect(await steps.editDetails({ title: { value: 'x'.repeat(301) } })).toBe(false)
-    expect(steps.state.feedback?.text).toBe('Keep this to 300 characters or fewer.')
+    typed(steps, { title: '' })
+    expect(await steps.saveDetails()).toBe(true)
+    expect(made).toEqual(['editDetails 7 {"title":{"unknown":true}}'])
+  })
+
+  it('sends nothing when nothing changed', async () => {
+    const { steps, made } = await opened()
+    steps.openDetails()
+    expect(await steps.saveDetails()).toBe(false)
+    expect(made).toEqual([])
+  })
+
+  it('says what\'s wrong before sending, and keeps what was typed', async () => {
+    const { steps, made } = await opened()
+    typed(steps, { link: 'javascript:alert(1)' })
+    expect(await steps.saveDetails()).toBe(false)
+    expect(steps.state.detailsEdit?.problem).toBe('Give a web address, such as https://example.com.')
+    typed(steps, { link: '', title: 'x'.repeat(301) })
+    expect(steps.state.detailsEdit?.draft.link).toBe('')
+    expect(await steps.saveDetails()).toBe(false)
+    expect(steps.state.detailsEdit?.problem).toBe('Keep this to 300 characters or fewer.')
     expect(made).toEqual([])
   })
 
   it('passes on the API\'s words, or says it couldn\'t be saved', async () => {
     const gone = await opened(nobodysYet, { editDetails: refused(404, 'That isn\'t there any more.') })
-    expect(await gone.steps.editDetails({ year: { value: '1988' } })).toBe(false)
-    expect(gone.steps.state.feedback?.text).toBe('That isn\'t there any more.')
+    typed(gone.steps, { year: '1988' })
+    expect(await gone.steps.saveDetails()).toBe(false)
+    expect(gone.steps.state.detailsEdit?.problem).toBe('That isn\'t there any more.')
     expect(gone.steps.state.details.year).toBeNull()
 
-    for (const failure of [refused(500, 'Something went wrong. Reference: abc'), () => Promise.reject(new TypeError('offline'))]) {
+    for (const failure of [refused(500, 'Something went wrong. Reference: abc'), () => Promise.reject(offline())]) {
       const { steps } = await opened(nobodysYet, { editDetails: failure })
-      expect(await steps.editDetails({ year: { value: '1988' } })).toBe(false)
-      expect(steps.state.feedback?.text).toBe('This couldn\'t be saved. Try again in a moment.')
+      typed(steps, { year: '1988' })
+      expect(await steps.saveDetails()).toBe(false)
+      expect(steps.state.detailsEdit).toMatchObject({ problem: couldNot, sending: false, draft: { year: '1988' } })
     }
+  })
+
+  it('is the same form, locked, for a drawer opened again while it\'s being saved', async () => {
+    const save = slow()
+    const { steps, made } = await opened(nobodysYet, { editDetails: save.call })
+    typed(steps, { year: '1988' })
+    const done = steps.saveDetails()
+    steps.openDetails()
+    expect(steps.state.detailsEdit).toMatchObject({ sending: true, draft: { year: '1988' } })
+    // Nothing typed now can be lost, and Save can't send twice.
+    typed(steps, { year: '1999' })
+    expect(steps.state.detailsEdit?.draft.year).toBe('1988')
+    expect(await steps.saveDetails()).toBe(false)
+    expect(arrows(steps)).toBe(0)
+
+    save.answer(saved)
+    expect(await done).toBe(true)
+    expect(made).toHaveLength(1)
+    expect(steps.state.detailsEdit).toMatchObject({ saved: true, sending: false })
+    expect(arrows(steps)).toBe(1)
+  })
+
+  it('keeps what was typed, and why, when it fails after the drawer closed', async () => {
+    const save = slow()
+    const { steps, time } = await opened(nobodysYet, { editDetails: save.call })
+    typed(steps, { year: '1988' })
+    const done = steps.saveDetails()
+    save.fail(offline())
+    expect(await done).toBe(false)
+    // The menu clears the feedback line, and time does too: neither takes this.
+    steps.quiet()
+    time.pass(feedbackMs)
+    steps.openDetails()
+    expect(steps.state.detailsEdit).toMatchObject({ problem: couldNot, draft: { year: '1988' } })
+    expect(arrows(steps)).toBe(0)
+  })
+
+  it('lets go of a form once what was typed is put back', async () => {
+    const { steps } = await opened(nobodysYet, { editDetails: () => Promise.reject(offline()) })
+    typed(steps, { link: 'https://example.com' })
+    await steps.saveDetails()
+    expect(arrows(steps)).toBe(0)
+    typed(steps, { link: '' })
+    expect(arrows(steps)).toBe(1)
+    steps.openDetails()
+    expect(steps.state.detailsEdit).toMatchObject({ problem: null, draft: { link: '' } })
+  })
+
+  it('starts afresh for a drawer closed with nothing saved or failed, as before', async () => {
+    const { steps } = await opened()
+    typed(steps, { year: '1988' })
+    expect(arrows(steps)).toBe(1)
+    steps.openDetails()
+    expect(steps.state.detailsEdit?.draft.year).toBe('Unknown')
+  })
+
+  it('is one picture\'s and one sign-in\'s: a new one has no form', async () => {
+    // The screen makes new steps for another picture, and after signing out (useContributions).
+    const { steps } = await opened(nobodysYet, { editDetails: () => Promise.reject(offline()) })
+    typed(steps, { year: '1988' })
+    await steps.saveDetails()
+    const { steps: next } = await opened()
+    expect(next.state.detailsEdit).toBeNull()
   })
 })

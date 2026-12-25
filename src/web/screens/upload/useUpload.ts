@@ -24,9 +24,9 @@ type Chosen = { readonly file: File; readonly type: ImageType; readonly preview:
  * The upload panel's state. A file is sent and checked as soon as it's chosen, while the caption is
  * typed. The draft is kept while the page is open (Sahor, 2026-12-06): closing the panel keeps it;
  * choosing another file, or leaving the page, ends it. After "Add to the field" the form clears and a
- * status line follows the picture until it's in the library.
+ * status line follows the picture until it's in the library, when `onAdded` hears of it.
  */
-export function useUpload(calls: UploadCalls = uploadApi) {
+export function useUpload(onAdded: (picture: number | null) => void, calls: UploadCalls = uploadApi) {
   const [chosen, setChosen] = useState<Chosen | null>(null)
   const [stage, setStage] = useState<FileStage>({ stage: 'none' })
   const [caption, setCaption] = useState<CaptionDraft>(blankCaption)
@@ -41,6 +41,16 @@ export function useUpload(calls: UploadCalls = uploadApi) {
   const run = useRef<AbortController | null>(null)
   const followRun = useRef<AbortController | null>(null)
   const preview = useRef<string | null>(null)
+  const added = useRef(onAdded)
+  useEffect(() => {
+    added.current = onAdded
+  })
+
+  /** Where the last picture added stands now. */
+  const report = useCallback((next: Following) => {
+    setFollowing(next)
+    if (next.state === 'live') added.current(next.id)
+  }, [])
 
   /** Ends whatever is under way for the chosen file, and its draft. */
   const drop = useCallback(() => {
@@ -119,12 +129,12 @@ export function useUpload(calls: UploadCalls = uploadApi) {
       setCaption(blankCaption)
       setLabels([])
       const next = afterComplete(id, answer)
-      setFollowing(next)
       followRun.current?.abort()
+      report(next)
       if (next.state === 'adding') {
         const controller = new AbortController()
         followRun.current = controller
-        void follow(id, calls.status, setFollowing, { signal: controller.signal })
+        void follow(id, calls.status, report, { signal: controller.signal })
       }
       return true
     } catch (error) {
@@ -134,7 +144,7 @@ export function useUpload(calls: UploadCalls = uploadApi) {
       saving.current = false
       setAdding(false)
     }
-  }, [ready, adding, calls, caption, labels, drop])
+  }, [ready, adding, calls, caption, labels, drop, report])
 
   /* Leaving the page ends the draft; the API finishes the request after the page has gone. Not when the
      browser keeps the page to come back to (the back-forward cache: the draft is still shown there),

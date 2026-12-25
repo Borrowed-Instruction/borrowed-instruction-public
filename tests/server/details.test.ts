@@ -3,7 +3,8 @@
 // database are tested against the local database (tests/db).
 import { describe, expect, it } from 'vitest'
 import { flagInput } from '../../src/shared/contributing.js'
-import { detailsToSave, editDetailsInput } from '../../src/shared/details.js'
+import { detailMessages, detailsToSave, editDetailsInput } from '../../src/shared/details.js'
+import { yearMessages } from '../../src/shared/year.js'
 
 const checked = (input: unknown) => detailsToSave(editDetailsInput.parse(input))
 
@@ -18,12 +19,20 @@ describe('a change to a picture\'s details', () => {
     expect(checked({ title: { value: '  A room ' }, year: { unknown: true }, link: { none: true } })).toEqual({
       change: { title: 'A room', creator: null, year: null, location: null, link: null, unknown: ['year'], removeLink: true },
     })
-    expect(checked({ link: { value: ' HTTPS://example.com/a b ' } })).toMatchObject({ change: { link: 'HTTPS://example.com/a b' } })
+    expect(checked({ link: { value: ' HTTPS://example.com/a%20b ' } })).toMatchObject({ change: { link: 'HTTPS://example.com/a%20b' } })
+    expect(checked({ link: { value: 'www.example.com' } })).toMatchObject({ change: { link: 'https://www.example.com' } })
   })
 
   it('counts characters, not their halves', () => {
-    expect(checked({ year: { value: '🎞'.repeat(60) } })).toHaveProperty('change')
-    expect(checked({ year: { value: '🎞'.repeat(61) } })).toMatchObject({ field: 'year' })
+    expect(checked({ title: { value: '🎞'.repeat(300) } })).toHaveProperty('change')
+    expect(checked({ title: { value: '🎞'.repeat(301) } })).toMatchObject({ field: 'title' })
+  })
+
+  it('takes a year in one of its forms, tidied, and says what\'s wrong with anything else', () => {
+    expect(checked({ year: { value: ' circa 1920 ' } })).toMatchObject({ change: { year: 'c. 1920' } })
+    expect(checked({ year: { value: 'asdfgh' } })).toEqual({ problem: yearMessages.notAYear, field: 'year' })
+    expect(checked({ year: { value: '9999' } })).toEqual({ problem: yearMessages.future, field: 'year' })
+    expect(checked({ year: { value: '1'.repeat(61) } })).toEqual({ problem: detailMessages.yearTooLong, field: 'year' })
   })
 
   it('refuses what the database wouldn\'t keep, naming the field', () => {

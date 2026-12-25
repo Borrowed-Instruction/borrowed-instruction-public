@@ -210,6 +210,8 @@
 --bi-focus-box-h:630;           /* @kind other */
 --bi-focus-reserve:270px;       /* the window's height always left for what's above and below the container */
 --bi-focus-box-min:80px;        /* the container's least height, in a very short window */
+--bi-space-focus-rail-end:54px; /* below the labels and readings columns (Sahor, 2026-12-22) */
+--bi-focus-label-input-w:140px; /* "add a label" (Sahor, 2026-12-22) */
 --bi-space-title-gap:22px;      /* between the lines of a page title */
 --bi-space-title-end:48px;      /* below a page title */
 --bi-space-article-top:88px;    /* above an article, clear of Exit */
@@ -234,6 +236,11 @@
 --bi-space-field-end:140px;     /* below a field, clear of the dock */
 --bi-space-panel-error:12px;    /* above the error line in a panel's form */
 --bi-z-panel:100;               /* @kind other */ /* a side panel: above an opened picture and Reading Mode, below the opening */
+--bi-z-toast:150;               /* @kind other */ /* a toast: above a side panel, below the opening */
+--bi-toast-bottom:80px;         /* above the buttons along the bottom */
+--bi-dur-toast-in:.2s;          /* @kind other */
+--bi-dur-toast-out:.15s;        /* @kind other */
+--bi-ease-toast:cubic-bezier(.23,1,.32,1); /* @kind other */
 --bi-hint-bottom:70px;          /* the "Scroll to move" hint, above the dock */
 
 /* prose rhythm, in ems of the prose size */
