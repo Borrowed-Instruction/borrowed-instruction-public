@@ -7,6 +7,29 @@
   z-index: 1;
 }
 
+.backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.backdrop img {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  opacity: var(--bi-backdrop-opacity);
+}
+
+.floor {
+  position: absolute;
+  inset: 0;
+  z-index: var(--bi-z-game);
+  pointer-events: none;
+}
+
 .nav {
   position: absolute;
   top: 0;
@@ -41,7 +64,7 @@
 .lead {
   font-family: var(--bi-font-serif);
   letter-spacing: var(--bi-track-serif);
-  font-size: var(--bi-size-prose);
+  font-size: var(--bi-size-home-prose);
   color: var(--bi-ink);
   line-height: var(--bi-leading-prose);
   margin: 0 0 var(--bi-space-prose);
@@ -52,44 +75,34 @@
   border-top: var(--bi-border-ink);
 }
 
+/* Letters and labels run on in one wrapping line, with more room after each letter's last label. */
 .labelGroups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bi-space-12);
-}
-
-.labelGroup {
-  display: grid;
-  grid-template-columns: 2.2em minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--bi-space-index-gap);
-}
-
-.letter {
-  font-family: var(--bi-font-serif);
-  letter-spacing: var(--bi-track-serif);
-  font-size: var(--bi-size-prose);
-  line-height: var(--bi-leading-prose);
-  color: var(--bi-ink);
-}
-
-.labelList {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--bi-space-8);
 }
 
+.labelGroup {
+  display: contents;
+}
+
+.labelGroup > :last-child {
+  margin-right: var(--bi-space-10);
+}
+
+.letter {
+  font-family: var(--bi-font-sans);
+  font-weight: var(--bi-weight-medium);
+  letter-spacing: var(--bi-track-sans);
+  font-size: var(--bi-size-home-prose);
+  line-height: var(--bi-leading-wordmark);
+  color: var(--bi-ink);
+}
+
 .tagWrap {
   display: inline-flex;
   align-items: center;
-}
-
-.rankButtons {
-  display: flex;
-  gap: var(--bi-space-6);
-  flex-wrap: wrap;
-  margin: 0 0 var(--bi-space-12);
 }
 
 .articleRow {

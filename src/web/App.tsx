@@ -18,6 +18,8 @@ import { OpenedPicture } from './screens/focus/ImageFocus'
 import { UploadPanel } from './screens/upload/UploadPanel'
 import { Home } from './screens/home/Home'
 import { homeData } from './screens/home/home-data'
+import { useHomePair } from './screens/home/useHomePair'
+import type { LibraryImage } from './library'
 import { useApi } from './useApi'
 import styles from './App.module.css'
 
@@ -25,6 +27,9 @@ const newSeed = () => Math.floor(Math.random() * 1e5)
 
 /** How long typing must pause before a search is sent. */
 const SEARCH_PAUSE_MS = 250
+
+/** Before Home's pictures arrive: one list, so nothing is worked out again. */
+const none: LibraryImage[] = []
 
 /** The value, once it has stopped changing for `ms`. */
 function useSettled<T>(value: T, ms: number): T {
@@ -67,6 +72,7 @@ export default function App() {
   const [ownVersion, setOwnVersion] = useState(0)
   const ownRef = useRef<HTMLDivElement>(null)
   const signOut = async () => {
+    homePair.signedOut()
     setPanel(null)
     setActivityLook(null)
     setHistoryLook(null)
@@ -83,6 +89,7 @@ export default function App() {
   }
 
   const [query, setQuery] = useState('')
+  const searching = searchTerms(query).length > 0
   const [homeKey, setHomeKey] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [topPad, setTopPad] = useState(150)
@@ -120,6 +127,7 @@ export default function App() {
       setPanel('login')
       return
     }
+    homePair.settle()
     setFocusId(null)
     setReading(true)
   }
@@ -132,11 +140,15 @@ export default function App() {
     () => (home.state === 'ready' && labelsAnswer.state === 'ready' ? homeData(home.data, labelsAnswer.data) : null),
     [home, labelsAnswer],
   )
+  const homePair = useHomePair({
+    account: account.state,
+    showing: data !== null && !searching && !own && !reading,
+    images: data?.images ?? none,
+  })
   const openLabels = useMemo(() => (data ? data.labelsInUse.filter((l) => !l.waiting).map((l) => l.label) : []), [data])
   const loaderImages = useMemo(() => (data ? data.images.map((i) => i.small).filter(Boolean) : []), [data])
 
   /* The field follows the search once typing pauses; the screen switches to it at once. */
-  const searching = searchTerms(query).length > 0
   const settledQuery = useSettled(query, SEARCH_PAUSE_MS)
   const terms = useMemo(() => searchTerms(settledQuery), [settledQuery])
   const field = useField(terms)
@@ -207,6 +219,8 @@ export default function App() {
         <Home
           key={homeKey}
           data={data}
+          backdrop={homePair.shown}
+          covered={own}
           topOffset={topPad - 4}
           onJump={jump}
           onOpen={openAlone}
@@ -258,6 +272,7 @@ export default function App() {
             setQuery('')
             setFocusId(null)
             setHomeKey((k) => k + 1)
+            homePair.pickAgain()
           }}
         />
       )}
@@ -327,6 +342,8 @@ export default function App() {
           field={readingField}
           labels={data ? data.labelsInUse.map((l) => l.label) : []}
           me={account.account.handle}
+          pair={homePair.drawn}
+          onPair={homePair.seen}
           onExit={() => setReading(false)}
           onOpen={openAlone}
         />
@@ -385,6 +402,7 @@ export default function App() {
           open={panel === 'login'}
           onClose={() => setPanel(null)}
           onSignedIn={() => {
+            homePair.signedIn()
             setPanel(null)
             reloadAccount()
           }}

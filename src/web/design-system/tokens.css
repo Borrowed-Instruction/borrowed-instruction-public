@@ -177,6 +177,9 @@
 /* ── added for the port ──
    Values the prototype's screens use (ui_kits/borrowed-instruction and components/) that its token files don't name. */
 :root{
+--bi-size-index:25px;           /* Home's index on the left (Sahor, 2026-12-25) */
+--bi-size-home-prose:var(--bi-size-prose-sm); /* Home's prose, 18px (Sahor, 2026-12-25) */
+--bi-size-switch-arrow:12px;    /* ◀ and ▶ beside a ranking's name */
 --bi-size-loader:30px;          /* the opening's two words */
 --bi-size-menu:16px;            /* the ≡ in a full-size menu button, the + beside a label field */
 --bi-size-close:20px;           /* the bare × that closes a box */
@@ -235,6 +238,15 @@
 --bi-space-20:120px;            /* above the footer */
 --bi-space-field-end:140px;     /* below a field, clear of the dock */
 --bi-space-panel-error:12px;    /* above the error line in a panel's form */
+--bi-backdrop-opacity:.15;      /* @kind other */ /* the two pictures behind Home */
+--bi-z-game:21;                 /* @kind other */ /* the game's floating pictures: above the masthead, below the dock */
+--bi-game-top:70px;             /* above the game's row, below About's prose */
+--bi-game-box:76px;             /* a box, at most */
+--bi-game-answer:170px;         /* the answer's width */
+--bi-game-answer-h:24px;
+--bi-game-answer-max:220px;     /* its width on a narrow page */
+--bi-dur-slide:.45s;            /* @kind other */ /* a name or label sliding to the next */
+--bi-rank-switch-w:12em;        /* room for the longest ranking's name */
 --bi-z-panel:100;               /* @kind other */ /* a side panel: above an opened picture and Reading Mode, below the opening */
 --bi-z-toast:150;               /* @kind other */ /* a toast: above a side panel, below the opening */
 --bi-toast-bottom:80px;         /* above the buttons along the bottom */

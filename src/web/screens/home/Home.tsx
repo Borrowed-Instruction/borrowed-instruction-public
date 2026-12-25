@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   abbreviate,
   ArticleCard,
@@ -6,19 +6,19 @@ import {
   EmptyState,
   Footer,
   GuideSection,
-  ImageWord,
   IndexHeader,
   LabelRankRow,
   MoreTile,
+  PictureGame,
   RankRow,
+  RankSwitch,
   SectionLink,
   TagButton,
   useEscape,
-  type WordImage,
 } from '../../design-system'
 import { api } from '../../api'
 import { contactAddresses, instagramUrl } from '../../contact'
-import { toArticle } from '../../library'
+import { toArticle, type LibraryImage } from '../../library'
 import { useApi } from '../../useApi'
 import { ArticleView } from '../article/ArticleView'
 import { GUIDELINES } from './guidelines'
@@ -37,23 +37,21 @@ const ABOUT = [
 ]
 
 const RANKS = [
-  { id: 'labeled', label: 'Most Labeled', lead: 'The 10 images carrying the most labels — the ones the community has read in the most different ways.' },
-  { id: 'readings', label: 'Most Readings', lead: 'The 10 images that have drawn the most readings — where people stopped and wrote what they read.' },
-  { id: 'paired', label: 'Most Paired', lead: 'The 10 pairs most often read together in Reading Mode — two images that kept producing labels and readings side by side.' },
-  { id: 'images', label: 'Most Images', lead: 'The 10 labels carrying the most images — the fields the community has filled furthest.' },
+  { id: 'labeled', label: 'Most Labeled' },
+  { id: 'readings', label: 'Most Readings' },
+  { id: 'paired', label: 'Most Paired' },
+  { id: 'images', label: 'Most Images' },
 ] as const
 type Rank = (typeof RANKS)[number]['id']
+
+const RANKINGS_LEAD =
+  'Every label added and every reading left contributes to the ranking system. The four charts reveal which images have been labelled the most, which images have received the most readings, which image pairings generate the most activity, and which labels are associated with the most images.'
 
 const RANK_EMPTY: Record<Rank, string> = {
   labeled: 'No image in the library yet.',
   readings: 'No readings yet.',
   paired: 'No pairs have been read together yet.',
   images: 'No label in use yet.',
-}
-
-/** "image" and "images" in a line of prose become pictures in square brackets. */
-function withImages(line: string, images: WordImage[]) {
-  return line.split(/(images?)/).map((s, i) => (/^images?$/.test(s) ? <ImageWord key={i} word={s} images={images} /> : s))
 }
 
 /** Labels grouped by first letter, A. B. C. …; labels that don't start with a Latin letter go under their first character. */
@@ -75,6 +73,10 @@ function Lead({ children }: { children: ReactNode }) {
 
 type HomeProps = {
   data: HomeData
+  /** The two pictures behind the page, or none (useHomePair). */
+  backdrop: readonly LibraryImage[]
+  /** My field lies over the page: the floating pictures wait. */
+  covered: boolean
   /** Where the content starts, below the masthead. */
   topOffset: number
   /** Opens an open label's field. */
@@ -86,17 +88,30 @@ type HomeProps = {
   onActivity?: () => void
 }
 
-/** The home page: an index of five sections on the left, the sections scrolling on the right, and the footer. */
-export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }: HomeProps) {
+/** The home page: two faint pictures behind it, an index of the sections on the left, the sections scrolling on the
+    right, the picture game floating over them, and the footer. */
+export function Home({ data, backdrop, covered, topOffset, onJump, onOpen, onReading, onActivity }: HomeProps) {
   const [page, setPage] = useState<Page>('About')
   const [rank, setRank] = useState<Rank>('labeled')
   const [allArticles, setAllArticles] = useState(false)
   const [openArticle, setOpenArticle] = useState<Article | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [floor, setFloor] = useState<HTMLDivElement | null>(null)
+  const gamePictures = useMemo(() => data.images.map((im) => ({ ...im, src: im.small })), [data.images])
   const articleRowRef = useRef<HTMLDivElement>(null)
   const sectionRefs = useRef<Partial<Record<Page, HTMLDivElement | null>>>({})
 
   useEffect(() => (scrollRef.current ? reveal(scrollRef.current, '[data-section]') : undefined), [data])
+
+  /* The wheel over a floating picture scrolls the page. Listened for here, since React hands the pictures' events to the game's row. */
+  useEffect(() => {
+    if (!floor) return
+    const onWheel = (e: WheelEvent) => {
+      if (scrollRef.current) scrollRef.current.scrollTop += wheelPixels(e)
+    }
+    floor.addEventListener('wheel', onWheel, { passive: true })
+    return () => floor.removeEventListener('wheel', onWheel)
+  }, [floor])
 
   /* Article row: the vertical wheel moves the row sideways until it reaches an end, then the page scrolls on. */
   useEffect(() => {
@@ -173,12 +188,21 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
   }[rank]
 
   const bodies: Record<Page, ReactNode> = {
-    About: ABOUT.map((l, i) => <Lead key={i}>{withImages(l, data.images)}</Lead>),
+    About: (
+      <>
+        {ABOUT.map((l, i) => (
+          <Lead key={i}>{l}</Lead>
+        ))}
+        {gamePictures.some((p) => p.src !== '') && (
+          <PictureGame pictures={gamePictures} labels={data.labelsInUse} layer={floor} top={topOffset} onJump={onJump} />
+        )}
+      </>
+    ),
 
     'Guidelines & Governance': (
       <>
         {GUIDELINES.lead.map((l, i) => (
-          <Lead key={i}>{withImages(l, data.images)}</Lead>
+          <Lead key={i}>{l}</Lead>
         ))}
         <div className={styles.guide}>
           {GUIDELINES.sections.map((s) => (
@@ -213,19 +237,17 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
             {groupLabels(data.labelsInUse).map(([letter, list]) => (
               <div key={letter} className={styles.labelGroup}>
                 <span className={styles.letter}>{letter + '.'}</span>
-                <div className={styles.labelList}>
-                  {list.map((l) => (
-                    <span key={l.label} className={styles.tagWrap}>
-                      <TagButton
-                        label={abbreviate(l.label)}
-                        title={l.label}
-                        count={l.count}
-                        waiting={l.waiting}
-                        onClick={onJump && (() => onJump(l.label))}
-                      />
-                    </span>
-                  ))}
-                </div>
+                {list.map((l) => (
+                  <span key={l.label} className={styles.tagWrap}>
+                    <TagButton
+                      label={abbreviate(l.label)}
+                      title={l.label}
+                      count={l.count}
+                      waiting={l.waiting}
+                      onClick={onJump && (() => onJump(l.label))}
+                    />
+                  </span>
+                ))}
               </div>
             ))}
           </div>
@@ -237,14 +259,8 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
 
     Rankings: (
       <>
-        <Lead>{RANKS.find((r) => r.id === rank)!.lead}</Lead>
-        <div className={styles.rankButtons}>
-          {RANKS.map((r) => (
-            <Button key={r.id} variant="secondary" pressed={r.id === rank} onClick={() => setRank(r.id)}>
-              {r.label}
-            </Button>
-          ))}
-        </div>
+        <Lead>{RANKINGS_LEAD}</Lead>
+        <RankSwitch ranks={RANKS} rank={rank} onChange={setRank} />
         {rankList ? <div>{rankList}</div> : <EmptyState>{RANK_EMPTY[rank]}</EmptyState>}
       </>
     ),
@@ -266,6 +282,13 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
   return (
     <>
       <div className={styles.home} style={{ '--top-offset': topOffset + 'px' } as CSSProperties}>
+        {backdrop.length === 2 && (
+          <div aria-hidden="true" className={styles.backdrop}>
+            {backdrop.map((im, i) => (
+              <img key={i} src={im.large} alt="" decoding="async" fetchPriority="low" draggable={false} />
+            ))}
+          </div>
+        )}
         <nav className={styles.nav}>
           {PAGES.map((p) => (
             <SectionLink key={p} label={p} active={p === page} onClick={() => goTo(p)} />
@@ -332,6 +355,8 @@ export function Home({ data, topOffset, onJump, onOpen, onReading, onActivity }:
           </div>
         </section>
       </div>
+      {/* The floating pictures: over the page and the masthead, under the dock and everything opened. The wheel still scrolls the page. */}
+      <div ref={setFloor} hidden={covered} className={styles.floor} />
       {allArticles && <AllArticles onOpen={setOpenArticle} onClose={() => setAllArticles(false)} />}
       {openArticle && (
         <ArticleView
