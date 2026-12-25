@@ -2,7 +2,7 @@
 // anon, so only visible pictures and live labels count. The rankings' own rules live in the
 // database's views: Most Readings (public.picture_readers) and Most Paired (public.pairs) count
 // different people and leave out uploaders.
-import type { LabelRank, Picture, PictureRank } from '../../shared/library.js'
+import type { LabelledPicture, LabelRank, Picture, PictureRank } from '../../shared/library.js'
 import { sql, type Transaction } from '../db/database.js'
 import { labelTextsOf, toLabel, toPicture } from './library.js'
 
@@ -10,7 +10,7 @@ import { labelTextsOf, toLabel, toPicture } from './library.js'
 export const rankingSize = 10
 /** Pictures shown with each of the fields carrying the most. */
 export const picturesPerField = 12
-/** The newest pictures, for the "images" in Home's prose and the loader. */
+/** The newest pictures, for Home's background, its picture game and the loader. */
 export const newestPictures = 30
 
 export type Rankings = {
@@ -18,7 +18,7 @@ export type Rankings = {
   mostReadings: PictureRank[]
   mostPaired: PictureRank[]
   mostImages: LabelRank[]
-  pictures: Picture[]
+  pictures: LabelledPicture[]
 }
 
 export async function homeRankings(tx: Transaction): Promise<Rankings> {
@@ -98,8 +98,9 @@ export async function homeRankings(tx: Transaction): Promise<Rankings> {
 
   const rankedIds = [...labeled, ...read].map((row) => Number(row.id))
   const pairIds = paired.flatMap((row) => [Number(row.a_id), Number(row.b_id)])
-  const labelTexts = await labelTextsOf(tx, [...rankedIds, ...pairIds])
-  const withLabels = (picture: Picture) => ({ ...picture, labels: labelTexts.get(picture.id) ?? [] })
+  const newestIds = newest.map((row) => Number(row.id))
+  const labelTexts = await labelTextsOf(tx, [...rankedIds, ...pairIds, ...newestIds])
+  const withLabels = (picture: Picture): LabelledPicture => ({ ...picture, labels: labelTexts.get(picture.id) ?? [] })
 
   return {
     mostLabeled: labeled.map((row) => ({ pictures: [withLabels(toPicture(row))], n: Number(row.n) })),
@@ -112,6 +113,6 @@ export async function homeRankings(tx: Transaction): Promise<Rankings> {
       label: toLabel(row),
       pictures: fieldPictures.filter((picture) => Number(picture.label_id) === Number(row.id)).map(toPicture),
     })),
-    pictures: newest.map(toPicture),
+    pictures: newest.map((row) => withLabels(toPicture(row))),
   }
 }
