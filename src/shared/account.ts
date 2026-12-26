@@ -2,7 +2,13 @@
 // browser says about itself is trusted; the API and the database decide.
 import { z } from 'zod'
 
-export const roles = ['curator', 'moderator', 'editor', 'admin'] as const
+/** The three levels, lowest first: each may do everything the ones before it may (Sahor, 2026-12-26). */
+export const roles = ['curator', 'moderator', 'founder'] as const
+export type Role = (typeof roles)[number]
+
+/** Whether a role is this one or a higher one. */
+export const roleReaches = (role: Role, needed: Role): boolean => roles.indexOf(role) >= roles.indexOf(needed)
+
 export const statuses = ['active', 'limited', 'suspended', 'deleted'] as const
 
 /** What a username is: lowercase letters and digits, 3 to 24, starting with a letter. The database's rule too. */
@@ -13,6 +19,13 @@ export const accountSchema = z.object({
   handle: z.string().regex(handlePattern),
   role: z.enum(roles),
   status: z.enum(statuses),
+  /** Whether an authenticator app is on, so signing in asks for its code. */
+  twoFactor: z.boolean(),
+  /**
+   * Whether a moderator's or founder's role can be used right now: they gave a code in the last few
+   * hours (role_code_hours, in the database's settings). Always false for a curator.
+   */
+  roleReady: z.boolean(),
 })
 
 export type Account = z.infer<typeof accountSchema>
@@ -55,6 +68,19 @@ export const updateMeInput = z.union([
 ])
 
 export type UpdateMeInput = z.input<typeof updateMeInput>
+
+/** The current password, before adding an authenticator app (POST /api/me/two-factor). */
+export const startTwoFactorInput = z.strictObject({ currentPassword: z.string().min(1).max(256) })
+
+/**
+ * What POST /api/me/two-factor answers, once: the key to type into an authenticator app, and the same
+ * as a QR code, a string of 1s (black) and 0s for each row. Never kept or logged by BI. qr is null if
+ * it couldn't be read: the key does the same.
+ */
+export type TwoFactorSetup = { key: string; qr: string[] | null }
+
+/** What PUT and DELETE /api/me/two-factor answer. */
+export type TwoFactorResponse = { twoFactor: boolean }
 
 /** What PATCH /api/me answers: the username now, for a username; that it changed, for a password. */
 export type UpdateMeResponse = { handle: string } | { passwordSet: true }

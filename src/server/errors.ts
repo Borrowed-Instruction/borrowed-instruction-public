@@ -8,3 +8,6 @@ export class ApiError extends Error {
     this.status = status
   }
 }
+
+/** One answer for a code that's wrong or too old, wherever it's given. */
+export const wrongCode = 'That code isn\'t right. Try the one showing now.'

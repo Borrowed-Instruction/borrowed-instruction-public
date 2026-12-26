@@ -357,12 +357,29 @@ Claude never sees the Resend key. It goes from Resend's page straight into Supab
    - **Authentication → Sign In / Providers:** **Allow new users to sign up** off, **Allow anonymous sign-ins** off, the Email provider on. Invites from the dashboard still work with sign-up off (the database tests prove it on the local Supabase).
    - **Email provider:** **Secure password change** off. BI asks for the current password itself, and only a session an invite or reset link made in the last hour may set a password without it. With it on, Auth refuses a change from a session more than a day old. If the dashboard offers **Require current password when updating**, leave it off too: an invited person has no password to give.
    - **Passwords** (under the Email provider, or **Authentication → Policies**): **Minimum password length** `12`, **Password requirements** none. Leaked-password protection needs the Pro plan: it's turned on with production.
+   - **Two-factor sign-in** (**Authentication → Multi-Factor**, since pull request 28): **TOTP (App Authenticator)** enabled, for both enrolling and verifying. Phone stays off. It's part of the Free plan too. If the page has a setting that limits how long a session without a code lasts, leave it off: BI refuses such a session itself.
    - **Email OTP expiration:** `3600` seconds (an hour), the default. Invite and reset links last that long.
 7. **Check it** on pull request 19's preview, with an address of your own that has no account on staging (an alias such as `you+bi@…` works):
    1. **Authentication → Users → Add user → Send invitation**, to that address. The email comes from `no-reply@borrowedinstruction.com`.
    2. Its link opens the preview's `/confirm` page. Press **Accept the invitation**, keep or type a username, and choose a password of 12 characters or more. It says **Welcome**, and the dock's ≡ shows **Account**.
    3. Sign out, then **Login → Get a link to choose a new one**, with the same address. Open the email's link, press **Continue**, and choose a new password. Sign in with it.
    4. In **Authentication → Users**, delete the test account afterwards. Its username stays retired.
+
+### 14. Two-factor sign-in, and the founders' roles (once, with pull request 28)
+1. **Auth's setting:** step 13.6's **Two-factor sign-in** line.
+2. **The migration:** step 2, `20261226192837_roles_and_two_factor.sql`.
+3. **Turn it on for yourself:** on a preview, sign in, then the dock's ≡ → **Account → Two-factor sign-in**. Scan the QR code with an authenticator app (or your password manager), and give the code it shows.
+4. **Make yourself a founder,** in staging's SQL editor, with your username there:
+   ```sql
+   select ops.set_role('YOUR-USERNAME', 'founder', 'the first founder on staging', 'sahor');
+   ```
+   It answers that you're now a founder, and signs you out.
+5. **Check it:** sign in again. BI asks for a code after the password, and **Account** says two-factor sign-in is on and can't be turned off. A wrong code is refused.
+6. **Justin** does step 3 with an account of their own, then you run step 4 for them.
+7. **Turn off the keys BI doesn't use.** BI counts tries at a code per account (20 a day), but only those that come through BI. Someone with a person's password, the project's address and its **publishable** key could try codes on Supabase Auth directly, which counts only per internet address. BI itself uses only the secret key (`bi-api-…`). So in **Project Settings → API Keys**:
+   - **Legacy API keys** (`anon` and `service_role`): check their last use says never, then disable them. It can be undone.
+   - **The publishable key:** delete it, if the page lets you (Supabase's documentation doesn't say whether it does). If not, never paste it anywhere public. On production, do this after P11.2, which uses it once.
+   - Then sign in on the preview again, to see that BI still works.
 
 ### Check it on a preview
 Open the pull request's preview link, then the browser's console (Cmd+Option+J in Chrome; if it warns about pasting, type `allow pasting` first). Paste these one at a time, **unchanged**. The first one opens two boxes, asking for the test person's email and then their password, so the password never goes into the console's history:
@@ -424,7 +441,7 @@ Step 3 for `bi_app` and step 8.1 and 8.2 for `bi_jobs`, against production: two 
    - In production's dashboard, **Authentication → Emails → SMTP Settings:** the table in step 13.3, with this key.
    - **Templates:** step 13.4.
 4. **Where the links go:** **Authentication → URL Configuration → Site URL:** `https://borrowedinstruction.com`. **Redirect URLs:** none. (Staging's Site URL changes with the preview being tested; production's never does.)
-5. **Auth's settings:** step 13.6, and, since production is on Pro, **Prevent use of leaked passwords** on (under the Email provider's password settings).
+5. **Auth's settings:** step 13.6, two-factor sign-in included, and, since production is on Pro, **Prevent use of leaked passwords** on (under the Email provider's password settings).
 
 **Check:** **Authentication → Sign In / Providers** says sign-ups are off; the Site URL is BI's address.
 
@@ -552,6 +569,7 @@ About 30 answers, then `429`. From outside, Vercel's login answers first (`302`)
    curl -s -X POST "https://REF.supabase.co/auth/v1/signup" -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"nobody@example.com\",\"password\":\"$(openssl rand -hex 16)\"}"
    ```
    It must refuse (`signup_disabled`, or "Signups not allowed"). If it makes an account, stop: delete it and tell Claude.
+   Then step 14.3 to 14.5 for yourself, in production's app and SQL editor: two-factor sign-in on, and you're a founder. And step 14.7: the keys BI doesn't use, off.
 3. **One picture of your own,** through **Add an image**, with a label. It shows on Home and when opened. Its id and key, in production's SQL editor:
    ```sql
    select i.id, f.key from public.images i join public.image_files f on f.image_id = i.id order by i.id desc limit 1;
@@ -574,6 +592,7 @@ If any check fails, stop and tell Claude what it answered.
 
 **Before the first invite:**
 - **Justin's privacy notice** live on production, and `takedowns@` answering (P7).
+- **Two-factor sign-in on BI itself, and the founder role,** for Sahor and Justin (step 14, against production).
 - **Two-factor sign-in** for Sahor and Justin on Supabase, Vercel, Cloudflare, Resend and GitHub, and Cloudflare's shared login replaced by a login of each person's own.
 - **`INCIDENTS.md`** (the repo's root) read by both of you.
 

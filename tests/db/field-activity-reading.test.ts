@@ -7,7 +7,6 @@ import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../../src/server/app.js'
 import { accessCookie } from '../../src/server/auth/cookies.js'
-import type { AuthService } from '../../src/server/auth/supabase-auth.js'
 import { createDatabase, type Database } from '../../src/server/db/database.js'
 import { routes } from '../../src/server/routes/index.js'
 import type { ActivityAnswer } from '../../src/shared/activity.js'
@@ -15,7 +14,7 @@ import type { MeResponse } from '../../src/shared/account.js'
 import type { ReadingAnswer } from '../../src/shared/contributing.js'
 import type { MyFieldAnswer } from '../../src/shared/my-field.js'
 import type { DrawAnswer } from '../../src/shared/reading-mode.js'
-import { addPerson, addPicture, closeBiAppLogin, connectAsOwner, openBiAppLogin, removePeople, removePictures, type TestPerson } from './helpers.js'
+import { addPerson, addPicture, authKnowing, closeBiAppLogin, connectAsOwner, openBiAppLogin, removePeople, removePictures, type TestPerson } from './helpers.js'
 
 const origin = 'http://localhost:5173'
 
@@ -57,21 +56,7 @@ async function curator(): Promise<{ person: TestPerson; cookie: string; handle: 
 }
 
 // Supabase Auth's token check, standing in: it knows the tokens above.
-const auth: AuthService = {
-  forVisitor: () => ({
-    signInWithPassword: async () => null,
-    verifyEmailLink: async () => null,
-    refresh: async () => null,
-    verify: async (token) => {
-      const person = tokens.get(token)
-      return person === undefined ? null : { userId: person.userId, sessionId: person.sessionId }
-    },
-    signOut: async () => undefined,
-    requestPasswordReset: async () => undefined,
-    isPassword: async () => false,
-    setPassword: async () => 'refused',
-  }),
-}
+const auth = authKnowing(tokens)
 
 function api() {
   const app = buildApp(routes, { allowedOrigins: new Set([origin]) }, { auth, db, uploadLinks: null, processor: null, background: () => undefined })

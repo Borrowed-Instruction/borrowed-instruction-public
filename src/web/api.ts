@@ -7,9 +7,9 @@
 // The one exception (Sahor, 2026-12-06): sendFile PUTs an upload's file to the signed link the API
 // answered, at R2's address for BI's account (uploadHosts), so the file never passes through the API.
 // It goes nowhere else, carries no cookies or referrer, and follows no redirect.
-import type { MeResponse, NewHandleResponse, UpdateMeInput, UpdateMeResponse } from '../shared/account'
+import type { MeResponse, NewHandleResponse, TwoFactorResponse, TwoFactorSetup, UpdateMeInput, UpdateMeResponse } from '../shared/account'
 import { readPlace, type ActivityAnswer, type ActivitySeenAnswer, activityPageSize, activityPanelSize } from '../shared/activity'
-import type { ResetResponse, SignedInState, emailLinkTypes } from '../shared/auth'
+import type { ResetResponse, SignInResponse, SignOutResponse, emailLinkTypes } from '../shared/auth'
 import type {
   AddLabelAnswer,
   DeletedAnswer,
@@ -196,17 +196,27 @@ export const accountApi = {
   /** Who is signed in, only to draw the screen. A 401 means nobody. */
   me: (options?: CallOptions) => getJson<MeResponse>('/api/me', options),
   signIn: (email: string, password: string, options?: CallOptions) =>
-    sendJson<SignedInState>('POST', '/api/auth/sign-in', { email, password }, options),
-  signOut: (options?: CallOptions) => sendJson<SignedInState>('POST', '/api/auth/sign-out', {}, options),
+    sendJson<SignInResponse>('POST', '/api/auth/sign-in', { email, password }, options),
+  /** The code from the person's authenticator app, after their password or link; or a newer one, for a role. */
+  code: (code: string, options?: CallOptions) => sendJson<SignInResponse>('POST', '/api/auth/code', { code }, options),
+  signOut: (options?: CallOptions) => sendJson<SignOutResponse>('POST', '/api/auth/sign-out', {}, options),
   /** Sends an email link's token, from after the # on /confirm, so the API can sign the person in. */
   confirm: (tokenHash: string, type: (typeof emailLinkTypes)[number], options?: CallOptions) =>
-    sendJson<SignedInState>('POST', '/api/auth/confirm', { tokenHash, type }, options),
+    sendJson<SignInResponse>('POST', '/api/auth/confirm', { tokenHash, type }, options),
   /** Asks for a reset link. The answer is the same whether or not the address has an account. */
   reset: (email: string, options?: CallOptions) => sendJson<ResetResponse>('POST', '/api/auth/reset', { email }, options),
   /** One change: a typed username, or a new password (with the current one, unless just from a link). */
   update: (change: UpdateMeInput, options?: CallOptions) => sendJson<UpdateMeResponse>('PATCH', '/api/me', change, options),
   /** A new random username. */
   drawHandle: (options?: CallOptions) => sendJson<NewHandleResponse>('POST', '/api/me/handle', {}, options),
+  /** Begins two-factor sign-in: the key and QR code for an authenticator app, answered only here, once. */
+  startTwoFactor: (currentPassword: string, options?: CallOptions) =>
+    sendJson<TwoFactorSetup>('POST', '/api/me/two-factor', { currentPassword }, options),
+  /** Turns it on, with the app's first code. */
+  turnOnTwoFactor: (code: string, options?: CallOptions) => sendJson<TwoFactorResponse>('PUT', '/api/me/two-factor', { code }, options),
+  /** Turns it off, with a code. Refused for a moderator or founder. */
+  turnOffTwoFactor: (code: string, options?: CallOptions) =>
+    sendJson<TwoFactorResponse>('DELETE', '/api/me/two-factor', { code }, options),
 }
 
 /**

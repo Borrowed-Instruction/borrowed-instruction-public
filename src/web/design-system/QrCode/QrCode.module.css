@@ -1,0 +1,8 @@
+/* Always black on white, whatever is around it, so a phone can read it. */
+.code {
+  display: block;
+  width: var(--bi-size-qr);
+  height: var(--bi-size-qr);
+  background: var(--bi-paper);
+  fill: var(--bi-ink);
+}

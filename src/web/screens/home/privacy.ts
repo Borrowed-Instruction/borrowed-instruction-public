@@ -20,6 +20,7 @@ export const PRIVACY: { lead: string[]; sections: GuideSection[] } = {
           heading: 'Your account',
           paras: [
             'Your email address, your username and your password. The password is kept only in a form that can’t be read back. Your email address is never shown to anyone; your username is shown beside what you add.',
+            'If you turn on two-factor sign-in, BI also keeps the key your authenticator app makes its codes from, and when you last gave a code.',
           ],
         },
         {

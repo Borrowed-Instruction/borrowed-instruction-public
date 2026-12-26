@@ -187,6 +187,20 @@ describe('accountApi', () => {
     expect(sent[0]?.url.toString()).toBe('https://bi.example/api/auth/confirm')
     expect(sent[0]?.init.body).toBe(JSON.stringify({ tokenHash: 'abcdefgh12', type: 'invite' }))
   })
+
+  it('sends a code, and the password that starts two-factor sign-in, in the body, never the address', async () => {
+    const { sent, fetch } = fakeFetch(() => json({ signedIn: true }))
+    await accountApi.code('123456', { origin, fetch })
+    await accountApi.startTwoFactor('the password', { origin, fetch })
+    await accountApi.turnOnTwoFactor('123456', { origin, fetch })
+    await accountApi.turnOffTwoFactor('123456', { origin, fetch })
+    expect(sent.map(({ url, init }) => [init.method, url.toString(), init.body])).toEqual([
+      ['POST', 'https://bi.example/api/auth/code', JSON.stringify({ code: '123456' })],
+      ['POST', 'https://bi.example/api/me/two-factor', JSON.stringify({ currentPassword: 'the password' })],
+      ['PUT', 'https://bi.example/api/me/two-factor', JSON.stringify({ code: '123456' })],
+      ['DELETE', 'https://bi.example/api/me/two-factor', JSON.stringify({ code: '123456' })],
+    ])
+  })
 })
 
 describe('api', () => {

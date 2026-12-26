@@ -33,6 +33,8 @@ describe('the route table', () => {
       'GET /api/articles',
       'GET /api/articles/:id',
       'POST /api/auth/sign-in',
+      // The code after a password or a link (pull request 28): it needs a live session, checked by the route.
+      'POST /api/auth/code',
       'POST /api/auth/sign-out',
       'POST /api/auth/confirm',
       // Asking for a password-reset email (pull request 19): one answer whatever the address.
@@ -44,7 +46,7 @@ describe('the route table', () => {
 
   it('lists exactly the routes that may sign people in and out', () => {
     // Only these may set the session cookies. Add to it only a new way to sign in.
-    const signingIn = ['POST /api/auth/sign-in', 'POST /api/auth/sign-out', 'POST /api/auth/confirm']
+    const signingIn = ['POST /api/auth/sign-in', 'POST /api/auth/code', 'POST /api/auth/sign-out', 'POST /api/auth/confirm']
     const found = routes.filter((route) => route.signsIn)
     expect(found.map((route) => `${route.method} ${route.path}`).sort()).toEqual(signingIn.sort())
   })
@@ -65,6 +67,33 @@ describe('the route table', () => {
   it('lists exactly the routes that may ask for reset emails', () => {
     const found = routes.filter((route) => route.resetsPasswords)
     expect(found.map((route) => `${route.method} ${route.path}`)).toEqual(['POST /api/auth/reset'])
+  })
+
+  it('lists exactly the routes that may turn two-factor sign-in on and off', () => {
+    const found = routes.filter((route) => route.managesTwoFactor)
+    expect(found.map((route) => `${route.method} ${route.path}`).sort()).toEqual([
+      'DELETE /api/me/two-factor',
+      'POST /api/me/two-factor',
+      'PUT /api/me/two-factor',
+    ])
+  })
+
+  it('lets only a write by someone signed in manage two-factor sign-in', () => {
+    const handler = () => null
+    const path = '/api/test/tf'
+    for (const spec of [
+      { method: 'GET', caller: 'curator' },
+      { method: 'POST', caller: 'visitor' },
+      { method: 'POST', caller: 'moderator' },
+    ] as const) {
+      expect(() => defineRoute({ ...spec, path, managesTwoFactor: true, handler })).toThrow('only a write by someone signed in may manage')
+    }
+    expect(() => defineRoute({ method: 'PUT', path, caller: 'curator', managesTwoFactor: true, handler })).not.toThrow()
+  })
+
+  it('has no moderators\' or founders\' routes yet', () => {
+    // The moderation desk (pull request 29) brings the first. Each new one joins a list here.
+    expect(routes.filter((route) => route.caller === 'moderator' || route.caller === 'founder')).toEqual([])
   })
 
   it('lets only a write by someone signed in set passwords, and only a POST anyone may call ask for reset emails', () => {
@@ -145,17 +174,15 @@ describe('callers', () => {
     expect(ran).toBe(false)
   })
 
-  // There are no moderators or admins in v1. Schedule routes have their own tests (runner.test.ts).
-  const notYet: Caller[] = ['moderator', 'admin']
-
-  it.each(notYet)("refuses a %s route", async (caller) => {
+  // What each role may call is in tests/db/roles.test.ts, with the database deciding.
+  it.each(['moderator', 'founder'] as const)("refuses a %s route while sign-in isn't connected", async (caller) => {
     let ran = false
     const app = appWith([
       defineRoute({ method: 'GET', path: '/api/test/read', caller, handler: () => ((ran = true), null) }),
       defineRoute({ method: 'POST', path: '/api/test/write', caller, handler: () => ((ran = true), null) }),
     ])
-    expect((await app.request('/api/test/read')).status).toBe(401)
-    expect((await app.request('/api/test/write', { method: 'POST', headers: ownWrite(), body: '{}' })).status).toBe(401)
+    expect((await app.request('/api/test/read')).status).toBe(503)
+    expect((await app.request('/api/test/write', { method: 'POST', headers: ownWrite(), body: '{}' })).status).toBe(503)
     expect(ran).toBe(false)
   })
 })

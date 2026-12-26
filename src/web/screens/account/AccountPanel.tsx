@@ -5,17 +5,19 @@ import { Button, Field, LinkButton, SidePanel, TextInput } from '../../design-sy
 import styles from './account.module.css'
 import { problemWith } from './useAccount'
 import { passwordProblem } from './passwords'
+import { TwoFactorSection } from './TwoFactorSection'
 
 type AccountPanelProps = {
   open: boolean
   onClose: () => void
   account: Account
-  /** Called with the account as the API now has it, after the username changes. */
+  /** Called with the account as the API now has it, after the username or two-factor sign-in changes. */
   onChanged: (account: Account) => void
   onSignOut: () => void
 }
 
-/** The signed-in person's account: the username (typed, or drawn at random), the password, and signing out.
+/** The signed-in person's account: the username (typed, or drawn at random), the password, two-factor sign-in, and
+    signing out.
     Changing the email address isn't in the alpha (decided 2026-11-28). Justin hasn't designed this panel yet: it's
     built from the prototype's panel, fields and buttons, with placeholder wording. */
 export function AccountPanel({ open, onClose, account, onChanged, onSignOut }: AccountPanelProps) {
@@ -183,6 +185,9 @@ export function AccountPanel({ open, onClose, account, onChanged, onSignOut }: A
           </p>
         )}
       </form>
+
+      {/* Closing the panel forgets a setup that wasn't finished, key and all. */}
+      {open && <TwoFactorSection account={account} onChanged={onChanged} />}
 
       <div className={styles.section}>
         <Button variant="secondary" full onClick={onSignOut}>

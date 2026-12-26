@@ -1,8 +1,9 @@
 // Shared set-up for the database tests. They run against the local Supabase that
 // `supabase start` runs, on this machine or the CI runner, never against staging or production.
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { inject } from 'vitest'
+import type { AuthService } from '../../src/server/auth/supabase-auth.js'
 
 // The local database's address, from `supabase status` (global-setup.ts).
 const ownerUrl = () => inject('localSupabase').dbUrl
@@ -67,6 +68,76 @@ export async function addPerson(owner: pg.Client, options: PersonOptions = {}): 
     [sessionId, userId, options.sessionRanOut ?? false],
   )
   return { userId, sessionId }
+}
+
+type CodeOptions = {
+  /** How long ago the code was given, as Postgres writes it. */
+  readonly ago?: string
+  /** How long ago the authenticator app was added. */
+  readonly appAdded?: string
+}
+
+/** Gives someone an authenticator app, and nothing else: their session still owes its code. Answers the app's id. */
+export async function addAuthenticator(owner: pg.Client, person: TestPerson, added = '1 day'): Promise<string> {
+  const { rows } = await owner.query<{ id: string }>(
+    `insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+     values (gen_random_uuid(), $1, gen_random_uuid()::text, 'totp', 'verified', now() - $2::interval, now()) returning id`,
+    [person.userId, added],
+  )
+  return rows[0]!.id
+}
+
+/** Gives someone an authenticator app, and their session a code from it, as Supabase Auth records both. */
+export async function giveCode(owner: pg.Client, person: TestPerson, { ago = '0 minutes', appAdded = '1 day' }: CodeOptions = {}): Promise<void> {
+  const factor = await addAuthenticator(owner, person, appAdded)
+  await owner.query(`update auth.sessions set aal = 'aal2', factor_id = $2 where id = $1`, [person.sessionId, factor])
+  await owner.query(
+    `insert into auth.mfa_amr_claims (id, session_id, authentication_method, created_at, updated_at)
+     values (gen_random_uuid(), $1, 'totp', now() - $2::interval, now() - $2::interval)`,
+    [person.sessionId, ago],
+  )
+}
+
+/** Sets a role straight in the table, given just now. ops.set_role has its own tests (roles.test.ts). */
+export async function setRole(owner: pg.Client, person: TestPerson, role: 'curator' | 'moderator' | 'founder'): Promise<void> {
+  await owner.query(`update public.users set role = $2, role_since = case when $2 <> 'curator' then now() end where id = $1`, [person.userId, role])
+}
+
+/** Supabase Auth, standing in for the API's token check: it knows these tokens, and nothing else. */
+export function authKnowing(tokens: ReadonlyMap<string, TestPerson>): AuthService {
+  return {
+    forVisitor: () => ({
+      signInWithPassword: async () => null,
+      verifyEmailLink: async () => null,
+      refresh: async () => null,
+      verify: async (token) => {
+        const person = tokens.get(token)
+        if (person === undefined) return null
+        return {
+          session: { userId: person.userId, sessionId: person.sessionId },
+          twoFactor: { on: null, unfinished: [], codeGiven: false },
+        }
+      },
+      signOut: async () => undefined,
+      requestPasswordReset: async () => undefined,
+      isPassword: async () => false,
+      setPassword: async () => 'refused',
+      giveCode: async () => 'refused',
+      startAuthenticator: async () => 'refused',
+      removeAuthenticator: async () => false,
+    }),
+  }
+}
+
+/** The code an authenticator app shows now for a key (RFC 6238: SHA-1, 30 seconds, six digits). */
+export function codeFor(key: string, at = Date.now()): string {
+  const bits = [...key].map((letter) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0')).join('')
+  const secret = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)))
+  const digest = createHmac('sha1', secret).update(counter).digest()
+  const number = (digest.readUInt32BE(digest[19]! & 15) & 0x7fffffff) % 1_000_000
+  return String(number).padStart(6, '0')
 }
 
 export async function removePeople(owner: pg.Client, people: readonly TestPerson[]): Promise<void> {

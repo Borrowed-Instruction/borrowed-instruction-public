@@ -44,6 +44,15 @@ describe('supabase/config.toml', () => {
     expect(settings.get('auth.email.secure_password_change')).toBe('false')
   })
 
+  it('takes codes from an authenticator app, and no other second step', () => {
+    expect(settings.get('auth.mfa.totp.enroll_enabled')).toBe('true')
+    expect(settings.get('auth.mfa.totp.verify_enabled')).toBe('true')
+    for (const other of ['phone', 'web_authn']) {
+      expect(settings.get(`auth.mfa.${other}.enroll_enabled`) ?? 'false', other).toBe('false')
+      expect(settings.get(`auth.mfa.${other}.verify_enabled`) ?? 'false', other).toBe('false')
+    }
+  })
+
   it('uses ports below the range macOS lends to apps for outgoing connections', () => {
     // From 49152 up, any app's connection can take a port first and stop Supabase starting.
     const ports = [...settings.entries()]

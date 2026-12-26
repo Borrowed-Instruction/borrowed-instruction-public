@@ -8,9 +8,11 @@ import {
   closeBiAppLogin,
   connectAsOwner,
   errorCodeOf,
+  giveCode,
   openBiAppLogin,
   permissionDenied,
   removePeople,
+  setRole,
   type TestPerson,
 } from './helpers.js'
 
@@ -30,17 +32,19 @@ afterAll(async () => {
   await owner.end()
 })
 
-async function person(changes: { role?: string; status?: string; twoFactor?: boolean } = {}): Promise<TestPerson> {
+type Changes = { role?: 'moderator' | 'founder'; status?: string; twoFactor?: boolean }
+
+async function person(changes: Changes = {}): Promise<TestPerson> {
   const made = await addPerson(owner)
   people.push(made)
-  if (changes.role !== undefined) await owner.query('update public.users set role = $2 where id = $1', [made.userId, changes.role])
+  if (changes.role !== undefined) await setRole(owner, made, changes.role)
   if (changes.status !== undefined) {
     await owner.query(
       `update public.users set status = $2, deleted_at = case when $2 = 'deleted' then now() end where id = $1`,
       [made.userId, changes.status],
     )
   }
-  if (changes.twoFactor) await owner.query(`update auth.sessions set aal = 'aal2' where id = $1`, [made.sessionId])
+  if (changes.twoFactor) await giveCode(owner, made)
   return made
 }
 
@@ -84,7 +88,7 @@ describe('an account Supabase Auth deletes', () => {
 
   it('can\'t be left holding a role', async () => {
     const gone = await person({ status: 'deleted' })
-    expect(await errorCodeOf(owner.query(`update public.users set role = 'admin' where id = $1`, [gone.userId]))).toBe('23514')
+    expect(await errorCodeOf(setRole(owner, gone, 'founder'))).toBe('23514')
   })
 })
 
@@ -126,7 +130,7 @@ describe('what anyone may see', () => {
 
 describe('what nobody may write directly', () => {
   it.each([
-    ['change their role', sql`update public.users set role = 'admin'`],
+    ['change their role', sql`update public.users set role = 'founder', role_since = now()`],
     ['make an account', sql`insert into public.users (id, handle) values (gen_random_uuid(), 'fake1')`],
     ['take a retired username back', sql`delete from public.retired_handles`],
     ['change a setting', sql`update public.settings set value = '1'`],
@@ -144,18 +148,21 @@ describe('what nobody may write directly', () => {
 })
 
 describe('the caller\'s own account', () => {
-  const mine = (tx: Transaction) => tx.query(sql`select handle, role, status from private.my_account()`)
+  const mine = (tx: Transaction) => tx.query(sql`select handle, role, status, two_factor, role_ready from private.my_account()`)
 
-  it('is theirs to read: username, role and status', async () => {
+  it('is theirs to read: username, role, status and two-factor sign-in', async () => {
     const ada = await person({ status: 'limited' })
-    expect(await answer(db.asUser(ada, mine))).toEqual({ handle: expect.any(String), role: 'curator', status: 'limited' })
+    expect(await answer(db.asUser(ada, mine))).toEqual({ handle: expect.any(String), role: 'curator', status: 'limited', two_factor: false, role_ready: false })
+    const bea = await person({ role: 'founder', twoFactor: true })
+    expect(await answer(db.asUser(bea, mine))).toEqual({ handle: expect.any(String), role: 'founder', status: 'active', two_factor: true, role_ready: true })
   })
 
-  it('is nothing for a session that doesn\'t exist, or a deleted account', async () => {
+  it('is nothing for a session that doesn\'t exist, or a suspended or deleted account', async () => {
     const ada = await person()
     const gone = await person({ status: 'deleted' })
     expect(await db.asUser({ userId: ada.userId, sessionId: crypto.randomUUID() }, mine)).toEqual([])
     expect(await db.asUser(gone, mine)).toEqual([])
+    expect(await db.asUser(await person({ status: 'suspended' }), mine)).toEqual([])
   })
 })
 
@@ -163,18 +170,18 @@ describe('the helpers policies call', () => {
   const helpers = {
     is_active_curator: sql`select private.is_active_curator() as yes`,
     is_moderator: sql`select private.is_moderator() as yes`,
-    is_admin: sql`select private.is_admin() as yes`,
+    is_founder: sql`select private.is_founder() as yes`,
   }
   const ask = (helper: keyof typeof helpers) => (tx: Transaction) =>
     tx.query<{ yes: boolean }>(helpers[helper]).then((rows) => rows[0]?.yes)
 
-  it.each([
-    ['an active curator', {}, { is_active_curator: true, is_moderator: false, is_admin: false }],
-    ['a limited curator', { status: 'limited' }, { is_active_curator: false, is_moderator: false, is_admin: false }],
-    ['a moderator without two factors', { role: 'moderator' }, { is_active_curator: true, is_moderator: false, is_admin: false }],
-    ['a moderator with two factors', { role: 'moderator', twoFactor: true }, { is_active_curator: true, is_moderator: true, is_admin: false }],
-    ['an admin with two factors', { role: 'admin', twoFactor: true }, { is_active_curator: true, is_moderator: true, is_admin: true }],
-    ['a suspended moderator', { role: 'moderator', status: 'suspended', twoFactor: true }, { is_active_curator: false, is_moderator: false, is_admin: false }],
+  it.each<[string, Changes, Record<string, boolean>]>([
+    ['an active curator', {}, { is_active_curator: true, is_moderator: false, is_founder: false }],
+    ['a limited curator', { status: 'limited' }, { is_active_curator: false, is_moderator: false, is_founder: false }],
+    ['a moderator without two factors', { role: 'moderator' }, { is_active_curator: true, is_moderator: false, is_founder: false }],
+    ['a moderator with two factors', { role: 'moderator', twoFactor: true }, { is_active_curator: true, is_moderator: true, is_founder: false }],
+    ['a founder with two factors', { role: 'founder', twoFactor: true }, { is_active_curator: true, is_moderator: true, is_founder: true }],
+    ['a suspended moderator', { role: 'moderator', status: 'suspended', twoFactor: true }, { is_active_curator: false, is_moderator: false, is_founder: false }],
   ])('for %s', async (_case, changes, expected) => {
     const caller = await person(changes)
     const found: Record<string, boolean | undefined> = {}
@@ -182,9 +189,9 @@ describe('the helpers policies call', () => {
     expect(found).toEqual(expected)
   })
 
-  it('all say no to a session that doesn\'t exist, even an admin\'s', async () => {
-    const admin = await person({ role: 'admin', twoFactor: true })
-    const forged = { userId: admin.userId, sessionId: crypto.randomUUID() }
+  it('all say no to a session that doesn\'t exist, even a founder\'s', async () => {
+    const founder = await person({ role: 'founder', twoFactor: true })
+    const forged = { userId: founder.userId, sessionId: crypto.randomUUID() }
     for (const helper of Object.keys(helpers) as (keyof typeof helpers)[]) {
       expect(await db.asUser(forged, ask(helper))).toBe(false)
     }
@@ -257,7 +264,7 @@ describe('typing a username', () => {
     expect(await errorCodeOf(db.asUser(bea, type(adasOld)))).toBe('BI409')
   })
 
-  it.each(['admin', 'Admin', 'admin2', 'staff99', 'mod', 'bi7', 'borrowed', 'instruction', 'borrowedinstruction', 'null', 'anonymous'])(
+  it.each(['admin', 'Admin', 'admin2', 'staff99', 'mod', 'founder', 'Founder1', 'bi7', 'borrowed', 'instruction', 'borrowedinstruction', 'null', 'anonymous'])(
     'refuses %j: kept back',
     async (wanted) => {
       const ada = await person()

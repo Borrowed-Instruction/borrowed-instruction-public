@@ -3,8 +3,8 @@
 // 1. gets a request id, and the API's security headers on its answer, whatever the answer is
 // 2. a write (POST, PUT, PATCH, DELETE) must come from BI's own address, and be JSON (cross-site.ts)
 // 3. the route's caller is checked. A 'curator' route runs the session step (auth/session.ts) and
-//    needs a live session; a 'schedule' route needs the scheduler's secret (schedule.ts); moderator
-//    and admin routes are refused (there are no moderators in v1)
+//    needs a live session that owes no code; a 'moderator' or 'founder' route then asks the database
+//    for the person's role; a 'schedule' route needs the scheduler's secret (schedule.ts)
 // 4. the path's params and the input are checked against the route's schemas
 // 5. the route answers JSON. Anything not in the table answers "not found".
 // 6. an answer is private and never stored, unless its route caches (a GET anyone may call), it
@@ -14,6 +14,8 @@ import { Hono, type Context } from 'hono'
 import { sessionFor, type SessionStep } from './auth/session.js'
 import type { AuthService } from './auth/supabase-auth.js'
 import { isJson, isOwnOrigin } from './cross-site.js'
+import { roleReaches } from '../shared/account.js'
+import { countCodeTry, myAccount, tooManyCodes } from './data/account.js'
 import type { Database, RunnerDatabase, VerifiedSession } from './db/database.js'
 import { ApiError } from './errors.js'
 import { readQueueHealth } from './jobs/outbox.js'
@@ -136,10 +138,6 @@ async function answer(route: Route, c: Context<Env>, settings: Settings, service
     }
   }
 
-  // Deny by default: there are no moderators or admins in v1.
-  if (route.caller === 'moderator' || route.caller === 'admin') {
-    throw new ApiError(401, 'Sign in first.')
-  }
   // A schedule route opens to the scheduler's secret alone.
   let runner: RunnerDatabase | null = null
   if (route.caller === 'schedule') {
@@ -151,15 +149,17 @@ async function answer(route: Route, c: Context<Env>, settings: Settings, service
 
   // The session step runs only where it's needed. Every other route never reads cookies.
   let step: SessionStep | undefined
-  if (route.caller === 'curator' || route.signsIn) {
+  const signedInOnly = route.caller === 'curator' || route.caller === 'moderator' || route.caller === 'founder'
+  if (signedInOnly || route.signsIn) {
     if (services.auth === null) throw new ApiError(503, 'Signing in isn\'t available yet.')
     const auth = services.auth.forVisitor(visitorAddress(c.req.raw.headers))
-    step = sessionFor(c.req.header('cookie'), auth, c.get('setCookies'))
+    step = sessionFor(c.req.header('cookie'), auth, c.get('setCookies'), (session) => spendCodeTry(services.db, session))
   }
   let session: VerifiedSession | null = null
-  if (route.caller === 'curator') {
+  if (signedInOnly) {
     session = (await step?.current()) ?? null
     if (session === null) throw new ApiError(401, 'Sign in first.')
+    if (route.caller === 'moderator' || route.caller === 'founder') await checkRole(services.db, session, route.caller)
   }
 
   // The password-reset route reaches Supabase Auth without a session: it reads no cookies.
@@ -194,6 +194,9 @@ async function answer(route: Route, c: Context<Env>, settings: Settings, service
     imageHost: settings.imageHost ?? settings.images?.host ?? null,
     ...(route.signsIn && step !== undefined ? { signIn: step.controls } : {}),
     ...(route.setsPassword && step !== undefined ? { password: step.password } : {}),
+    ...(route.managesTwoFactor && step !== undefined
+      ? { twoFactor: step.twoFactor, password: { isCurrent: step.password.isCurrent, set: notForThisRoute } }
+      : {}),
     ...(route.resetsPasswords && services.auth !== null
       ? { passwordReset: passwordResetFor(services.auth, visitorAddress(c.req.raw.headers), services.background ?? leaveRunning) }
       : {}),
@@ -221,6 +224,34 @@ async function answer(route: Route, c: Context<Env>, settings: Settings, service
   }
   // Not c.json: its types recurse too deeply on the Json type.
   return c.body(JSON.stringify(body), 200, { 'Content-Type': 'application/json' })
+}
+
+// Whether the signed-in person may call a moderators' or founders' route. The role, and whether it can
+// be used now, come from the database, which checks the session itself. Someone without the role is
+// told what anyone is told about an address that doesn't exist. The database's functions check it all
+// again: this only stops a request early.
+async function checkRole(db: Database | null, session: VerifiedSession, needed: 'moderator' | 'founder'): Promise<void> {
+  if (db === null) throw new ApiError(503, 'The database isn\'t connected yet.')
+  const account = await db.asUser(session, myAccount)
+  if (account === null) throw new ApiError(401, 'Sign in first.')
+  if (!roleReaches(account.role, needed)) throw new ApiError(404, 'Not found.')
+  if (!account.roleReady) throw new ApiError(403, 'Give the code from your authenticator app first.')
+}
+
+// Counts one try at a code, in a transaction of its own, so it counts whatever Auth then says.
+async function spendCodeTry(db: Database | null, session: VerifiedSession): Promise<void> {
+  if (db === null) throw new ApiError(503, 'The database isn\'t connected yet.')
+  try {
+    await db.asUser(session, countCodeTry)
+  } catch (error) {
+    if ((error as { code?: unknown }).code === tooManyCodes) throw new ApiError(429, 'That\'s enough tries for today. Try again tomorrow.')
+    throw error
+  }
+}
+
+// The two-factor route may check a password, never set one.
+async function notForThisRoute(): Promise<never> {
+  throw new Error('This route can\'t set passwords.')
 }
 
 // The database as one request sees it. asUser runs as the caller whose session was just checked;

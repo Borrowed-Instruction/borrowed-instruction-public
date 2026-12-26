@@ -25,5 +25,21 @@ export const confirmInput = z.object({
   type: z.enum(emailLinkTypes),
 })
 
-/** What GET /api/me and the sign-in routes answer. More fields join with accounts. */
-export type SignedInState = { signedIn: boolean }
+/** A code from an authenticator app, as people type it: with or without a space in the middle. */
+export const typedCode = z
+  .string()
+  .max(32)
+  .transform((value) => value.replace(/\s+/g, ''))
+  .pipe(z.string().regex(/^[0-9]{6}$/, 'A code is six digits.'))
+
+/** What POST /api/auth/code, and PUT and DELETE /api/me/two-factor, accept. */
+export const codeInput = z.strictObject({ code: typedCode })
+
+/**
+ * What the sign-in routes answer. codeNeeded: the password or the link was right, but the person has
+ * an authenticator app on, and isn't signed in until POST /api/auth/code gets its code.
+ */
+export type SignInResponse = { signedIn: true } | { signedIn: false; codeNeeded: true }
+
+/** What POST /api/auth/sign-out answers. */
+export type SignOutResponse = { signedIn: false }

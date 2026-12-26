@@ -2,7 +2,7 @@
 // The app (app.ts) is built from that table only, so every way into the server is in one list.
 import type { z } from 'zod'
 import type { ImageHost } from '../../shared/images.js'
-import type { PasswordControls, SessionControls } from '../auth/session.js'
+import type { PasswordControls, SessionControls, TwoFactorControls } from '../auth/session.js'
 import type { Database, RunnerDatabase, Work } from '../db/database.js'
 import type { ProcessorClient } from '../processor.js'
 import type { ImageCache, Storage, UploadLinks } from '../storage/storage.js'
@@ -16,9 +16,11 @@ export type Method = (typeof methods)[number]
  * - curator: someone signed in, whose session the API has just checked with Supabase Auth.
  * - schedule: the scheduler, with the runner's secret. Always a GET, since that's what it
  *   sends: the only GETs that change things. A test keeps the list.
- * - moderator, admin: refused for now. There are no moderators in v1.
+ * - moderator: a moderator or a founder, who gave a code in the last few hours. Someone else who's
+ *   signed in is answered "not found", as if the route weren't there.
+ * - founder: a founder only, in the same way.
  */
-export const callers = ['visitor', 'curator', 'moderator', 'admin', 'schedule'] as const
+export const callers = ['visitor', 'curator', 'moderator', 'founder', 'schedule'] as const
 export type Caller = (typeof callers)[number]
 
 /** What a route may answer: plain JSON, so a route can't send a Date, a Map or a whole class by mistake. */
@@ -72,6 +74,7 @@ export type RouteRequest<
   Uploads extends boolean = false,
   SetsPassword extends boolean = false,
   ResetsPasswords extends boolean = false,
+  ManagesTwoFactor extends boolean = false,
 > = {
   /** The path's parameters (such as :id), after the route's params schema checked them. */
   params: Params
@@ -112,7 +115,8 @@ export type RouteRequest<
     : unknown) &
   (Uploads extends true ? { uploads: UploadTools } : unknown) &
   (SetsPassword extends true ? { password: PasswordControls } : unknown) &
-  (ResetsPasswords extends true ? { passwordReset: PasswordResetTools } : unknown)
+  (ResetsPasswords extends true ? { passwordReset: PasswordResetTools } : unknown) &
+  (ManagesTwoFactor extends true ? { twoFactor: TwoFactorControls; password: Pick<PasswordControls, 'isCurrent'> } : unknown)
 
 /**
  * Vercel's CDN keeps the route's answers and serves them to everyone, so only a GET that anyone may
@@ -154,6 +158,7 @@ type RouteSpec<
   Uploads extends boolean,
   SetsPassword extends boolean,
   ResetsPasswords extends boolean,
+  ManagesTwoFactor extends boolean,
 > = {
   method: Method
   /** Lowercase words joined by hyphens, and :params, such as /api/images/:id/labels. */
@@ -181,6 +186,11 @@ type RouteSpec<
    * reset link (passwordReset), and never reads cookies. A test keeps the list.
    */
   resetsPasswords?: ResetsPasswords
+  /**
+   * Only for /api/me/two-factor: a write by someone signed in. The route may add the person's
+   * authenticator app or take it off (twoFactor), and check their password. A test keeps the list.
+   */
+  managesTwoFactor?: ManagesTwoFactor
   /** Required if the path has :params; a path that fails it answers "not found". */
   params?: ParamsSchema
   /** Without it, the query string (GET) or the body (other methods) is ignored. */
@@ -188,7 +198,17 @@ type RouteSpec<
   /** Only for a GET that anyone may call. A test checks each such answer is the same for everyone. */
   cache?: CacheRule<Output<ParamsSchema>, Output<InputSchema>>
   handler: (
-    request: RouteRequest<Output<ParamsSchema>, Output<InputSchema>, C, SignsIn, ChecksQueue, Uploads, SetsPassword, ResetsPasswords>,
+    request: RouteRequest<
+      Output<ParamsSchema>,
+      Output<InputSchema>,
+      C,
+      SignsIn,
+      ChecksQueue,
+      Uploads,
+      SetsPassword,
+      ResetsPasswords,
+      ManagesTwoFactor
+    >,
   ) => Json | Promise<Json>
 }
 
@@ -204,6 +224,7 @@ export type Route = {
   readonly uploads: boolean
   readonly setsPassword: boolean
   readonly resetsPasswords: boolean
+  readonly managesTwoFactor: boolean
   readonly cache: CacheRule<unknown, unknown> | undefined
   readonly params: z.ZodType | undefined
   readonly input: z.ZodType | undefined
@@ -217,6 +238,7 @@ export type Route = {
       uploads?: UploadTools
       password?: PasswordControls
       passwordReset?: PasswordResetTools
+      twoFactor?: TwoFactorControls
     },
   ) => Json | Promise<Json>
   readonly [routeBrand]: true
@@ -233,7 +255,10 @@ export function defineRoute<
   Uploads extends boolean = false,
   SetsPassword extends boolean = false,
   ResetsPasswords extends boolean = false,
->(spec: RouteSpec<ParamsSchema, InputSchema, C, SignsIn, ChecksQueue, Uploads, SetsPassword, ResetsPasswords>): Route {
+  ManagesTwoFactor extends boolean = false,
+>(
+  spec: RouteSpec<ParamsSchema, InputSchema, C, SignsIn, ChecksQueue, Uploads, SetsPassword, ResetsPasswords, ManagesTwoFactor>,
+): Route {
   // The types already require these; the checks also stop a route built around the types.
   if (!methods.includes(spec.method)) {
     throw new Error(`${String(spec.path)}: unknown method ${String(spec.method)}`)
@@ -291,6 +316,16 @@ export function defineRoute<
   ) {
     throw new Error(`${spec.method} ${spec.path}: only a POST anyone may call may send reset links`)
   }
+  const managesTwoFactor = spec.managesTwoFactor === true
+  if (spec.managesTwoFactor !== undefined && typeof spec.managesTwoFactor !== 'boolean') {
+    throw new Error(`${spec.method} ${spec.path}: managesTwoFactor is true or left out`)
+  }
+  if (
+    managesTwoFactor &&
+    (spec.method === 'GET' || spec.caller !== 'curator' || spec.cache !== undefined || signsIn || checksQueue || uploads || setsPassword || resetsPasswords)
+  ) {
+    throw new Error(`${spec.method} ${spec.path}: only a write by someone signed in may manage two-factor sign-in`)
+  }
   if (spec.cache !== undefined) {
     if (spec.method !== 'GET' || spec.caller !== 'visitor' || signsIn) {
       throw new Error(`${spec.method} ${spec.path}: only a GET that anyone may call can be cached`)
@@ -312,6 +347,7 @@ export function defineRoute<
     uploads,
     setsPassword,
     resetsPasswords,
+    managesTwoFactor,
     cache: spec.cache,
     params: spec.params,
     input: spec.input,

@@ -4,17 +4,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../../src/server/app.js'
 import { accessCookie, readSessionCookies, refreshCookie } from '../../src/server/auth/cookies.js'
-import type { Auth, SignedIn } from '../../src/server/auth/supabase-auth.js'
+import type { Auth, CheckedSession, SignedIn, TwoFactorState } from '../../src/server/auth/supabase-auth.js'
 import { ApiError } from '../../src/server/errors.js'
-import { confirm, reset, signIn, signOut } from '../../src/server/routes/auth.js'
-import { updateMe } from '../../src/server/routes/me.js'
+import type { Database, Transaction, VerifiedSession } from '../../src/server/db/database.js'
+import { code, confirm, reset, signIn, signOut } from '../../src/server/routes/auth.js'
+import { startTwoFactor, turnOffTwoFactor, turnOnTwoFactor, updateMe } from '../../src/server/routes/me.js'
 import { defineRoute, type Route } from '../../src/server/routes/define-route.js'
 import { ownWrite, testSettings } from './helpers.js'
 
 const ada = { userId: '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b', sessionId: '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d' }
 
-const first: SignedIn = { tokens: { accessToken: 'access-1', refreshToken: 'refresh-1', expiresIn: 3600 }, session: ada }
-const second: SignedIn = { tokens: { accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 3600 }, session: ada }
+const app1 = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+const noApp: TwoFactorState = { on: null, unfinished: [], codeGiven: false }
+const owing: TwoFactorState = { on: app1, unfinished: [], codeGiven: false }
+
+const first: SignedIn = { tokens: { accessToken: 'access-1', refreshToken: 'refresh-1', expiresIn: 3600 }, session: ada, twoFactor: noApp }
+const second: SignedIn = { tokens: { accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 3600 }, session: ada, twoFactor: noApp }
+/** The session once its code was given: the same one, with new tokens. */
+const withCode: SignedIn = {
+  tokens: { accessToken: 'access-strong', refreshToken: 'refresh-strong', expiresIn: 3600 },
+  session: ada,
+  twoFactor: { on: app1, unfinished: [], codeGiven: true },
+}
+const adaNow: CheckedSession = { session: ada, twoFactor: noApp }
 
 /** Supabase Auth, as far as these tests need: one person, one live session. */
 function fakeAuth(changes: Partial<Auth> = {}) {
@@ -23,11 +35,14 @@ function fakeAuth(changes: Partial<Auth> = {}) {
     signInWithPassword: async (_email, password) => (calls.push('signIn'), password === 'right' ? first : null),
     verifyEmailLink: async (tokenHash) => (calls.push('link'), tokenHash === 'good-link-hash' ? first : null),
     refresh: async (token) => (calls.push('refresh'), token === 'refresh-1' ? second : null),
-    verify: async (token) => (calls.push('verify'), token === 'access-1' || token === 'access-2' ? ada : null),
+    verify: async (token) => (calls.push('verify'), token === 'access-1' || token === 'access-2' ? adaNow : null),
     signOut: async (token) => void calls.push(`signOut ${token}`),
     requestPasswordReset: async (email) => void calls.push(`reset ${email}`),
     isPassword: async (token, password) => (calls.push(`isPassword ${token}`), password === 'right'),
     setPassword: async (token) => (calls.push(`setPassword ${token}`), 'set'),
+    giveCode: async (token, factor, given) => (calls.push(`giveCode ${token} ${factor}`), given === '123456' ? withCode : 'wrong'),
+    startAuthenticator: async () => (calls.push('start'), { key: 'A'.repeat(32), qr: ['1'] }),
+    removeAuthenticator: async (token, factor) => (calls.push(`remove ${token} ${factor}`), true),
     ...changes,
   }
   return { auth, calls }
@@ -44,11 +59,24 @@ const failsAfterRefresh = defineRoute({
 })
 const publicRead = defineRoute({ method: 'GET', path: '/api/test/public', caller: 'visitor', handler: () => ({ ok: true }) })
 
-const testRoutes: Route[] = [signIn, signOut, confirm, reset, updateMe, whoAmI, failsAfterRefresh, publicRead]
-const appWithAuth = (auth: Auth | null, addresses: (string | null)[] = []) =>
+const testRoutes: Route[] = [
+  signIn,
+  code,
+  signOut,
+  confirm,
+  reset,
+  updateMe,
+  startTwoFactor,
+  turnOnTwoFactor,
+  turnOffTwoFactor,
+  whoAmI,
+  failsAfterRefresh,
+  publicRead,
+]
+const appWithAuth = (auth: Auth | null, addresses: (string | null)[] = [], db: Database | null = null) =>
   buildApp(testRoutes, testSettings, {
     auth: auth === null ? null : { forVisitor: (address) => (addresses.push(address), auth) },
-    db: null,
+    db,
   })
 
 const cookie = (pairs: Record<string, string>) =>
@@ -125,7 +153,7 @@ describe('signing in', () => {
 
 describe('signing in over a session the browser holds', () => {
   const bea = { userId: '7a2e3d4c-5b6f-4a70-9b8c-0d1e2f3a4b5c', sessionId: '1b2c3d4e-5f6a-4b7c-9d8e-9f0a1b2c3d4e' }
-  const beas: SignedIn = { tokens: { accessToken: 'access-b', refreshToken: 'refresh-b', expiresIn: 3600 }, session: bea }
+  const beas: SignedIn = { tokens: { accessToken: 'access-b', refreshToken: 'refresh-b', expiresIn: 3600 }, session: bea, twoFactor: noApp }
   const signInAs = (auth: Auth, path: '/api/auth/sign-in' | '/api/auth/confirm', body: unknown) =>
     appWithAuth(auth).request(path, { method: 'POST', headers: ownWrite({ Cookie: signedInCookies }), body: JSON.stringify(body) })
 
@@ -167,6 +195,186 @@ describe('signing in over a session the browser holds', () => {
     expect(response.status).toBe(200)
     expect(response.headers.getSetCookie()).toHaveLength(2)
     quiet.mockRestore()
+  })
+})
+
+describe('someone with an authenticator app on', () => {
+  // The database, as far as these tests need: it counts code tries, and refuses past a limit.
+  function countingDb(allowed = 20, role = 'curator') {
+    const tries: VerifiedSession[] = []
+    const asUser = async <T>(session: VerifiedSession, work: (tx: Transaction) => Promise<T>): Promise<T> =>
+      work({
+        query: async (query) => {
+          if (query.text.includes('my_account')) {
+            return [{ handle: 'ada27', role, status: 'active', two_factor: true, role_ready: role !== 'curator' }] as never
+          }
+          tries.push(session)
+          if (tries.length > allowed) throw Object.assign(new Error('That\'s enough for now.'), { code: 'BI429' })
+          return []
+        },
+      })
+    const refuse = async () => {
+      throw new Error('not for this test')
+    }
+    return { tries, db: { asUser, asAnonCached: refuse, asAnonAction: refuse, close: async () => undefined } as Database }
+  }
+  const halfSignedIn = (changes: Partial<Auth> = {}) =>
+    fakeAuth({
+      signInWithPassword: async (_email, password) => (password === 'right' ? { ...first, twoFactor: owing } : null),
+      verifyEmailLink: async () => ({ ...first, twoFactor: owing }),
+      verify: async (token) => {
+        if (token === 'access-1') return { session: ada, twoFactor: owing }
+        return token === 'access-strong' ? { session: ada, twoFactor: withCode.twoFactor } : null
+      },
+      ...changes,
+    })
+  const send = (auth: Auth, db: Database | null, method: string, path: string, body: unknown, cookies = signedInCookies) =>
+    appWithAuth(auth, [], db).request(path, {
+      method,
+      headers: ownWrite(cookies === '' ? {} : { Cookie: cookies }),
+      ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
+    })
+  const strongCookies = cookie({ [accessCookie]: 'access-strong', [refreshCookie]: 'refresh-strong' })
+
+  it('is told a code is needed after the right password, and after an email link', async () => {
+    const { auth } = halfSignedIn()
+    const { db } = countingDb()
+    const answers = [
+      await send(auth, db, 'POST', '/api/auth/sign-in', { email: 'ada@example.test', password: 'right' }, ''),
+      await send(auth, db, 'POST', '/api/auth/confirm', { tokenHash: 'good-link-hash', type: 'recovery' }, ''),
+    ]
+    for (const response of answers) {
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ signedIn: false, codeNeeded: true })
+      expect(response.headers.getSetCookie()).toHaveLength(2)
+    }
+  })
+
+  it('learns nothing about codes from a wrong password', async () => {
+    const { auth } = halfSignedIn()
+    const response = await send(auth, countingDb().db, 'POST', '/api/auth/sign-in', { email: 'ada@example.test', password: 'wrong' }, '')
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'The email or password is wrong.' })
+  })
+
+  it('is signed out everywhere until the code is given, and keeps the cookies to give it with', async () => {
+    const { auth, calls } = halfSignedIn()
+    const { db } = countingDb()
+    for (const [method, path, body] of [
+      ['GET', '/api/test/me', undefined],
+      ['PATCH', '/api/me', { password: 'a long new password', currentPassword: 'right' }],
+      ['POST', '/api/me/two-factor', { currentPassword: 'right' }],
+      ['PUT', '/api/me/two-factor', { code: '123456' }],
+      ['DELETE', '/api/me/two-factor', { code: '123456' }],
+    ] as const) {
+      const response = await send(auth, db, method, path, body)
+      expect(response.status, `${method} ${path}`).toBe(401)
+      expect(response.headers.getSetCookie()).toEqual([])
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('is signed in by the right code, with new cookies', async () => {
+    const { auth, calls } = halfSignedIn()
+    const { db, tries } = countingDb()
+    const response = await send(auth, db, 'POST', '/api/auth/code', { code: ' 123 456 ' })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ signedIn: true })
+    expect(calls).toEqual([`giveCode access-1 ${app1}`])
+    expect(tries).toEqual([ada])
+    expect(response.headers.getSetCookie()[0]).toContain('access-strong')
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+  })
+
+  it('may give a newer code once signed in, for a role whose last one is too old', async () => {
+    const { auth, calls } = halfSignedIn()
+    const response = await send(auth, countingDb().db, 'POST', '/api/auth/code', { code: '123456' }, strongCookies)
+    expect(response.status).toBe(200)
+    expect(calls).toEqual([`giveCode access-strong ${app1}`])
+  })
+
+  it('has every try counted before Supabase Auth is asked, wrong ones too', async () => {
+    const { auth, calls } = halfSignedIn()
+    const { db } = countingDb(1)
+    const wrong = await send(auth, db, 'POST', '/api/auth/code', { code: '000000' })
+    expect(wrong.status).toBe(400)
+    expect(await wrong.json()).toEqual({ error: 'That code isn\'t right. Try the one showing now.' })
+    expect(wrong.headers.getSetCookie()).toEqual([])
+    const tooMany = await send(auth, db, 'POST', '/api/auth/code', { code: '123456' })
+    expect(tooMany.status).toBe(429)
+    expect(await tooMany.json()).toEqual({ error: 'That\'s enough tries for today. Try again tomorrow.' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('can\'t try a code while tries can\'t be counted', async () => {
+    const { auth, calls } = halfSignedIn()
+    expect((await send(auth, null, 'POST', '/api/auth/code', { code: '123456' })).status).toBe(503)
+    expect(calls).toEqual([])
+  })
+
+  it.each(['12345', '1234567', 'abcdef', '', '１２３４５６'])('has %j refused before anyone is asked', async (typed) => {
+    const { auth, calls } = halfSignedIn()
+    const { db, tries } = countingDb()
+    expect((await send(auth, db, 'POST', '/api/auth/code', { code: typed })).status).toBe(400)
+    expect([...calls, ...tries]).toEqual([])
+  })
+
+  it('needs a session to give a code for, and an app', async () => {
+    const { db, tries } = countingDb()
+    expect((await send(halfSignedIn().auth, db, 'POST', '/api/auth/code', { code: '123456' }, '')).status).toBe(401)
+    expect((await send(fakeAuth().auth, db, 'POST', '/api/auth/code', { code: '123456' })).status).toBe(409)
+    expect(tries).toEqual([])
+  })
+
+  it('can sign out before giving the code', async () => {
+    const { auth, calls } = halfSignedIn()
+    expect((await send(auth, countingDb().db, 'POST', '/api/auth/sign-out', {})).status).toBe(200)
+    expect(calls).toEqual(['signOut access-1'])
+  })
+
+  describe('turning it on and off (/api/me/two-factor)', () => {
+    const begun = '3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a'
+
+    it('starts only with the current password, and clears a setup that was never finished', async () => {
+      const { auth, calls } = fakeAuth({ verify: async () => ({ session: ada, twoFactor: { ...noApp, unfinished: [begun] } }) })
+      const { db } = countingDb()
+      const wrong = await send(auth, db, 'POST', '/api/me/two-factor', { currentPassword: 'wrong' })
+      expect(wrong.status).toBe(400)
+      expect(calls).toEqual(['isPassword access-1'])
+      const right = await send(auth, db, 'POST', '/api/me/two-factor', { currentPassword: 'right' })
+      expect(right.status).toBe(200)
+      expect(await right.json()).toEqual({ key: 'A'.repeat(32), qr: ['1'] })
+      expect(right.headers.get('cache-control')).toBe('private, no-store')
+      expect(calls.slice(2)).toEqual([`remove access-1 ${begun}`, 'start'])
+    })
+
+    it('is on once a first code is given, and only for a setup that\'s waiting', async () => {
+      const waiting = fakeAuth({ verify: async () => ({ session: ada, twoFactor: { ...noApp, unfinished: [begun] } }) })
+      const { db, tries } = countingDb()
+      expect((await send(waiting.auth, db, 'PUT', '/api/me/two-factor', { code: '000000' })).status).toBe(400)
+      const response = await send(waiting.auth, db, 'PUT', '/api/me/two-factor', { code: '123456' })
+      expect(await response.json()).toEqual({ twoFactor: true })
+      expect(response.headers.getSetCookie()).toHaveLength(2)
+      expect(tries).toHaveLength(2)
+      expect((await send(fakeAuth().auth, db, 'PUT', '/api/me/two-factor', { code: '123456' })).status).toBe(409)
+      // Someone who has one on can't start or finish another.
+      expect((await send(halfSignedIn().auth, db, 'PUT', '/api/me/two-factor', { code: '123456' }, strongCookies)).status).toBe(409)
+      expect((await send(halfSignedIn().auth, db, 'POST', '/api/me/two-factor', { currentPassword: 'right' }, strongCookies)).status).toBe(409)
+    })
+
+    it('is off after a right code, and never for someone with a role', async () => {
+      const { auth, calls } = halfSignedIn()
+      expect((await send(auth, countingDb().db, 'DELETE', '/api/me/two-factor', { code: '000000' }, strongCookies)).status).toBe(400)
+      expect(calls.some((call) => call.startsWith('remove'))).toBe(false)
+      const off = await send(auth, countingDb().db, 'DELETE', '/api/me/two-factor', { code: '123456' }, strongCookies)
+      expect(await off.json()).toEqual({ twoFactor: false })
+      expect(calls.at(-1)).toBe(`remove access-strong ${app1}`)
+
+      const founder = halfSignedIn()
+      const refused = await send(founder.auth, countingDb(20, 'founder').db, 'DELETE', '/api/me/two-factor', { code: '123456' }, strongCookies)
+      expect(refused.status).toBe(403)
+      expect(founder.calls).toEqual([])
+    })
   })
 })
 

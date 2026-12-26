@@ -9,7 +9,7 @@ import { accessCookie, refreshCookie } from '../../src/server/auth/cookies.js'
 import { createAuth } from '../../src/server/auth/supabase-auth.js'
 import { createDatabase, type Database } from '../../src/server/db/database.js'
 import { routes } from '../../src/server/routes/index.js'
-import { closeBiAppLogin, connectAsOwner, openBiAppLogin } from './helpers.js'
+import { closeBiAppLogin, codeFor, connectAsOwner, openBiAppLogin } from './helpers.js'
 
 const local = inject('localSupabase')
 const origin = 'http://localhost:5173'
@@ -57,6 +57,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const id of madeUsers) await admin().deleteUser(id)
   // BI's own rows outlive the Auth accounts on purpose; remove the test ones.
+  await owner.query('delete from public.rate_limits where user_id = any($1::uuid[])', [madeUsers])
   await owner.query('delete from public.retired_handles where user_id = any($1::uuid[])', [madeUsers])
   await owner.query('delete from public.users where id = any($1::uuid[])', [madeUsers])
   await db?.close()
@@ -138,6 +139,8 @@ describe('GET /api/me', () => {
       handle: expect.stringMatching(/^[a-z]+[0-9]+$/),
       role: 'curator',
       status: 'active',
+      twoFactor: false,
+      roleReady: false,
       activityUnseen: expect.any(Number),
     })
   })
@@ -239,7 +242,13 @@ describe('signing out', () => {
     // session that doesn't exist. The database looks the session up for itself, and says no.
     const ada = await makePerson()
     const real = createAuth({ url: local.apiUrl, secretKey: local.secretKey }).forVisitor(null)
-    const believesAnything = { ...real, verify: async () => ({ userId: ada.id, sessionId: randomUUID() }) }
+    const believesAnything = {
+      ...real,
+      verify: async () => ({
+        session: { userId: ada.id, sessionId: randomUUID() },
+        twoFactor: { on: null, unfinished: [], codeGiven: false },
+      }),
+    }
     const fooled = buildApp(routes, { allowedOrigins: new Set([origin]) }, { auth: { forVisitor: () => believesAnything }, db })
     const response = await fooled.request('/api/me', { headers: { Cookie: `${accessCookie}=anything` } })
     expect(response.status).toBe(401)
@@ -470,5 +479,196 @@ describe('signing in over another account\'s session', () => {
     expect(response.status).toBe(200)
     expect((await me(adas)).status).toBe(401)
     expect((await me(cookiesFrom(response))).status).toBe(200)
+  })
+})
+
+describe('two-factor sign-in, with real codes', () => {
+  const send = (method: string, path: string, body: unknown, cookies: string) =>
+    app.request(path, {
+      method,
+      headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookies },
+      body: JSON.stringify(body),
+    })
+  const twoFactor = '/api/me/two-factor'
+  const meNow = async (cookies: string) => (await (await me(cookies)).json()) as { handle: string; twoFactor: boolean; role: string; roleReady: boolean }
+
+  /** Turns it on for someone signed in, as the Account panel does, and answers the key and their new cookies. */
+  async function turnOn(person: Person, cookies: string): Promise<{ key: string; cookies: string }> {
+    const started = await send('POST', twoFactor, { currentPassword: person.password }, cookies)
+    expect(started.status).toBe(200)
+    const { key } = (await started.json()) as { key: string }
+    const on = await send('PUT', twoFactor, { code: codeFor(key) }, cookies)
+    expect(on.status).toBe(200)
+    return { key, cookies: cookiesFrom(on) }
+  }
+  /** Signs in with the password, then the code. */
+  async function signedInWithCode(person: Person, key: string): Promise<string> {
+    const half = cookiesFrom(await post('/api/auth/sign-in', { email: person.email, password: person.password }))
+    const whole = await post('/api/auth/code', { code: codeFor(key) }, half)
+    expect(whole.status).toBe(200)
+    return cookiesFrom(whole)
+  }
+  const wrongFor = (key: string) => (codeFor(key) === '000000' ? '111111' : '000000')
+
+  it('is turned on with the password and a first code, and ends the person\'s other sessions', async () => {
+    const ada = await makePerson()
+    const here = await signedIn(ada)
+    const elsewhere = await signedIn(ada)
+    expect((await send('POST', twoFactor, { currentPassword: 'not the password' }, here)).status).toBe(400)
+
+    const started = await send('POST', twoFactor, { currentPassword: ada.password }, here)
+    const text = await started.text()
+    // Auth's picture of the code is 460 KB; BI's answer is only its squares.
+    expect(text.length).toBeLessThan(16_000)
+    const setup = JSON.parse(text) as { key: string; qr: string[] }
+    expect(setup.key).toMatch(/^[A-Z2-7]{32}$/)
+    expect(setup.qr.every((row) => row.length === setup.qr.length && /^[01]+$/.test(row))).toBe(true)
+    // A QR code's corner: seven black squares in a row, then a white one.
+    expect(setup.qr[0]?.startsWith('11111110')).toBe(true)
+
+    // Until a code is given, nothing has changed.
+    expect((await meNow(here)).twoFactor).toBe(false)
+    expect((await send('PUT', twoFactor, { code: wrongFor(setup.key) }, here)).status).toBe(400)
+    expect((await meNow(elsewhere)).twoFactor).toBe(false)
+
+    const on = await send('PUT', twoFactor, { code: codeFor(setup.key) }, here)
+    expect(await on.json()).toEqual({ twoFactor: true })
+    expect((await meNow(cookiesFrom(on))).twoFactor).toBe(true)
+    expect((await me(elsewhere)).status).toBe(401)
+  })
+
+  it('can be started again: a setup nobody finished is thrown away', async () => {
+    const ada = await makePerson()
+    const cookies = await signedIn(ada)
+    const first = (await (await send('POST', twoFactor, { currentPassword: ada.password }, cookies)).json()) as { key: string }
+    const second = (await (await send('POST', twoFactor, { currentPassword: ada.password }, cookies)).json()) as { key: string }
+    expect(second.key).not.toBe(first.key)
+    expect((await send('PUT', twoFactor, { code: codeFor(second.key) }, cookies)).status).toBe(200)
+    const { rows } = await owner.query('select count(*)::int as n from auth.mfa_factors where user_id = $1', [ada.id])
+    expect(rows[0]?.n).toBe(1)
+  })
+
+  it('makes a password alone open nothing', async () => {
+    const ada = await makePerson()
+    const { key, cookies: strong } = await turnOn(ada, await signedIn(ada))
+    const response = await post('/api/auth/sign-in', { email: ada.email, password: ada.password })
+    expect(await response.json()).toEqual({ signedIn: false, codeNeeded: true })
+    const half = cookiesFrom(response)
+
+    expect((await me(half)).status).toBe(401)
+    expect((await patchMe({ handle: `half${Math.floor(Math.random() * 1e9)}` }, half)).status).toBe(401)
+    expect((await patchMe({ password: newPasswordFor(), currentPassword: ada.password }, half)).status).toBe(401)
+    expect((await send('DELETE', twoFactor, { code: codeFor(key) }, half)).status).toBe(401)
+    // Nor does refreshing it: the new token still owes the code.
+    expect((await me(`${refreshCookie}=${cookieValue(half, refreshCookie)}`)).status).toBe(401)
+    // The database says the same, whatever the API believes.
+    const token = JSON.parse(Buffer.from(cookieValue(half, accessCookie).split('.')[1]!, 'base64url').toString()) as { session_id: string }
+    const real = createAuth({ url: local.apiUrl, secretKey: local.secretKey }).forVisitor(null)
+    const fooled = buildApp(routes, { allowedOrigins: new Set([origin]) }, {
+      auth: {
+        forVisitor: () => ({
+          ...real,
+          verify: async () => ({ session: { userId: ada.id, sessionId: token.session_id }, twoFactor: { on: null, unfinished: [], codeGiven: true } }),
+        }),
+      },
+      db,
+    })
+    expect((await fooled.request('/api/me', { headers: { Cookie: `${accessCookie}=anything` } })).status).toBe(401)
+    // The session that gave its code goes on working.
+    expect((await me(strong)).status).toBe(200)
+  })
+
+  it('signs in with the code after the password', async () => {
+    const ada = await makePerson()
+    const { key } = await turnOn(ada, await signedIn(ada))
+    const half = cookiesFrom(await post('/api/auth/sign-in', { email: ada.email, password: ada.password }))
+    const wrong = await post('/api/auth/code', { code: wrongFor(key) }, half)
+    expect(wrong.status).toBe(400)
+    const right = await post('/api/auth/code', { code: codeFor(key) }, half)
+    expect(await right.json()).toEqual({ signedIn: true })
+    const cookies = cookiesFrom(right)
+    expect((await meNow(cookies)).twoFactor).toBe(true)
+    // And stays signed in past the access token's hour, without another code.
+    expect((await me(`${refreshCookie}=${cookieValue(cookies, refreshCookie)}`)).status).toBe(200)
+  })
+
+  it('stops trying codes after twenty in a day, even the right one', async () => {
+    const ada = await makePerson()
+    const { key } = await turnOn(ada, await signedIn(ada))
+    await owner.query(`update public.rate_limits set n = 20 where user_id = $1 and action = 'code'`, [ada.id])
+    const half = cookiesFrom(await post('/api/auth/sign-in', { email: ada.email, password: ada.password }))
+    const refused = await post('/api/auth/code', { code: codeFor(key) }, half)
+    expect(refused.status).toBe(429)
+    expect((await me(half)).status).toBe(401)
+  })
+
+  it('asks for the code before a reset link can set a new password', async () => {
+    const ada = await makePerson()
+    const { key } = await turnOn(ada, await signedIn(ada))
+    expect((await post('/api/auth/reset', { email: ada.email })).status).toBe(200)
+    const confirmed = await post('/api/auth/confirm', await linkIn(ada.email))
+    expect(await confirmed.json()).toEqual({ signedIn: false, codeNeeded: true })
+    const half = cookiesFrom(confirmed)
+    const password = newPasswordFor()
+    expect((await patchMe({ password }, half)).status).toBe(401)
+    const cookies = cookiesFrom(await post('/api/auth/code', { code: codeFor(key) }, half))
+    expect((await patchMe({ password }, cookies)).status).toBe(200)
+    expect((await post('/api/auth/sign-in', { email: ada.email, password })).status).toBe(200)
+    expect((await post('/api/auth/sign-in', { email: ada.email, password: ada.password })).status).toBe(400)
+  })
+
+  it('still lets the password be changed while signed in', async () => {
+    const ada = await makePerson()
+    const { cookies } = await turnOn(ada, await signedIn(ada))
+    expect((await patchMe({ password: newPasswordFor(), currentPassword: ada.password }, cookies)).status).toBe(200)
+    expect((await me(cookies)).status).toBe(200)
+  })
+
+  it('is turned off with a code, and the person stays signed in', async () => {
+    const ada = await makePerson()
+    const { key, cookies } = await turnOn(ada, await signedIn(ada))
+    expect((await send('DELETE', twoFactor, { code: wrongFor(key) }, cookies)).status).toBe(400)
+    const off = await send('DELETE', twoFactor, { code: codeFor(key) }, cookies)
+    expect(await off.json()).toEqual({ twoFactor: false })
+    expect((await meNow(cookiesFrom(off))).twoFactor).toBe(false)
+    const again = await post('/api/auth/sign-in', { email: ada.email, password: ada.password })
+    expect(await again.json()).toEqual({ signedIn: true })
+  })
+
+  it('makes a founder\'s role work for twelve hours after each code', async () => {
+    const ada = await makePerson()
+    const { key, cookies: before } = await turnOn(ada, await signedIn(ada))
+    const { handle } = await meNow(before)
+    await owner.query(`select ops.set_role($1, 'founder', 'A test.', 'sahor')`, [handle])
+    // Given the role, they sign in again.
+    expect((await me(before)).status).toBe(401)
+    const cookies = await signedInWithCode(ada, key)
+    expect(await meNow(cookies)).toMatchObject({ role: 'founder', roleReady: true })
+    expect((await send('DELETE', twoFactor, { code: codeFor(key) }, cookies)).status).toBe(403)
+
+    // As if the code had been given thirteen hours ago.
+    await owner.query(
+      `update auth.mfa_amr_claims set updated_at = now() - interval '13 hours'
+       where authentication_method = 'totp' and session_id in (select id from auth.sessions where user_id = $1)`,
+      [ada.id],
+    )
+    expect(await meNow(cookies)).toMatchObject({ role: 'founder', roleReady: false })
+    // Refreshing the session doesn't count as a code; giving one does.
+    const refreshed = await me(`${refreshCookie}=${cookieValue(cookies, refreshCookie)}`)
+    expect(((await refreshed.json()) as { roleReady: boolean }).roleReady).toBe(false)
+    const again = await post('/api/auth/code', { code: codeFor(key) }, cookiesFrom(refreshed))
+    expect(await meNow(cookiesFrom(again))).toMatchObject({ role: 'founder', roleReady: true })
+    await owner.query(`update public.users set role = 'curator', role_since = null where id = $1`, [ada.id])
+  })
+
+  it('doesn\'t give the role to whoever adds a new app after a lost phone', async () => {
+    const ada = await makePerson()
+    const { cookies: before } = await turnOn(ada, await signedIn(ada))
+    const { handle } = await meNow(before)
+    await owner.query(`select ops.set_role($1, 'moderator', 'A test.', 'sahor')`, [handle])
+    await owner.query(`select ops.turn_off_two_factor($1, 'Lost their phone: a test.', 'sahor')`, [handle])
+    // Someone with the password signs in, and adds an app of their own.
+    const { cookies } = await turnOn(ada, await signedIn(ada))
+    expect(await meNow(cookies)).toMatchObject({ role: 'moderator', twoFactor: true, roleReady: false })
   })
 })

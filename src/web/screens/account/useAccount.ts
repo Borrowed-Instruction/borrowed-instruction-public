@@ -20,12 +20,12 @@ export function useAccount(): { account: AccountState; reload: () => void; chang
   useEffect(() => {
     const controller = new AbortController()
     accountApi.me({ signal: controller.signal }).then(
-      ({ handle, role, status, activityUnseen }) => {
+      ({ handle, role, status, twoFactor, roleReady, activityUnseen }) => {
         if (!controller.signal.aborted)
-          setAccount({ state: 'signedIn', account: { handle, role, status }, activityUnseen: Number.isSafeInteger(activityUnseen) ? activityUnseen : 0 })
+          setAccount({ state: 'signedIn', account: { handle, role, status, twoFactor, roleReady }, activityUnseen: Number.isSafeInteger(activityUnseen) ? activityUnseen : 0 })
       },
       () => {
-        // A 401 is nobody signed in. Anything else (BI can't be reached) is drawn the same way: the
+        // A 401 is nobody signed in, or someone who hasn't given their code yet. Anything else (BI can't be reached) is drawn the same way: the
         // Login panel then says what's wrong.
         if (!controller.signal.aborted) setAccount({ state: 'signedOut' })
       },

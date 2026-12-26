@@ -1,13 +1,14 @@
 import type { MeResponse, NewHandleResponse, UpdateMeResponse } from '../../shared/account.js'
-import { updateMeInput } from '../../shared/account.js'
+import { startTwoFactorInput, updateMeInput, type TwoFactorResponse, type TwoFactorSetup } from '../../shared/account.js'
+import { codeInput } from '../../shared/auth.js'
 import { drawNewHandle, handleNotAvailable, myAccount, setMyHandle, signedInByEmailLink, tooManyDraws } from '../data/account.js'
 import { unseenActivity } from '../data/activity.js'
-import { ApiError } from '../errors.js'
+import { ApiError, wrongCode } from '../errors.js'
 import { defineRoute } from './define-route.js'
 
 /**
- * The caller's username, role and status, only so the browser can draw the screen, and how many
- * changes in Activity they haven't seen (pull request 22). Nothing the browser says about itself is
+ * The caller's username, role, status and two-factor sign-in, only so the browser can draw the screen,
+ * and how many changes in Activity they haven't seen (pull request 22). Nothing the browser says about itself is
  * trusted. Supabase Auth has just said the session is live; the database checks it again, from its
  * own copy of the sessions, and refuses a deleted account.
  */
@@ -88,5 +89,58 @@ export const updateMe = defineRoute({
     if (result === 'weak') throw new ApiError(400, 'Choose a longer password: at least 12 characters.')
     if (result === 'refused') throw new ApiError(401, 'Sign in again, then try once more.')
     return { passwordSet: true }
+  },
+})
+
+/**
+ * Two-factor sign-in with an authenticator app (pull request 28), for anyone who wants it; a moderator
+ * or founder must have it. Three steps, all by the signed-in person for themselves:
+ * - POST, with their current password: a new key and its QR code, answered once and never kept by BI.
+ *   Nothing changes until a code from the app is given.
+ * - PUT, with that code: it's on. Supabase Auth ends their other sessions, which gave no code.
+ * - DELETE, with a code: it's off. Refused while they hold a role.
+ */
+export const startTwoFactor = defineRoute({
+  method: 'POST',
+  path: '/api/me/two-factor',
+  caller: 'curator',
+  managesTwoFactor: true,
+  input: startTwoFactorInput,
+  handler: async ({ input, password, twoFactor }): Promise<TwoFactorSetup> => {
+    if (!(await password.isCurrent(input.currentPassword))) throw new ApiError(400, 'Your current password is wrong.')
+    const setup = await twoFactor.start()
+    if (setup === 'already-on') throw new ApiError(409, 'Two-factor sign-in is already on.')
+    return { key: setup.key, qr: setup.qr === null ? null : [...setup.qr] }
+  },
+})
+
+export const turnOnTwoFactor = defineRoute({
+  method: 'PUT',
+  path: '/api/me/two-factor',
+  caller: 'curator',
+  managesTwoFactor: true,
+  input: codeInput,
+  handler: async ({ input, twoFactor }): Promise<TwoFactorResponse> => {
+    const result = await twoFactor.turnOn(input.code)
+    if (result === 'wrong') throw new ApiError(400, wrongCode)
+    if (result === 'not-started') throw new ApiError(409, 'Start again: that setup is no longer waiting.')
+    return { twoFactor: true }
+  },
+})
+
+export const turnOffTwoFactor = defineRoute({
+  method: 'DELETE',
+  path: '/api/me/two-factor',
+  caller: 'curator',
+  managesTwoFactor: true,
+  input: codeInput,
+  handler: async ({ db, input, twoFactor }): Promise<TwoFactorResponse> => {
+    const account = await db.asUser(myAccount)
+    if (account === null) throw new ApiError(401, 'Sign in first.')
+    if (account.role !== 'curator') throw new ApiError(403, 'Your role needs two-factor sign-in, so it stays on.')
+    const result = await twoFactor.turnOff(input.code)
+    if (result === 'wrong') throw new ApiError(400, wrongCode)
+    if (result === 'not-on') throw new ApiError(409, 'Two-factor sign-in is already off.')
+    return { twoFactor: false }
   },
 })
