@@ -32,8 +32,9 @@ BI asks Auth about every request, so each person is signed out at their next cli
 Signing everyone out isn't enough: whoever took it can sign in again with its password.
 1. **Stop the account:** Supabase → **Authentication → Users →** the person **→ Ban user** (choose how long). BI refuses a banned person at their next click (`tests/db/auth.test.ts`, "refuses someone who has been banned").
 2. **End its sessions:** in the SQL editor, `delete from auth.sessions where user_id = 'THE-USER-ID';`.
-3. **Look at what it did:** its pictures, labels and readings in the app, and Activity. Take down anything harmful (`supabase/OPERATORS.md`).
-4. **Give it back:** tell the person, by an address you know is theirs, then lift the ban and send them a password reset (Login → Get a link to choose a new one).
+3. **If it's a moderator's or founder's,** take the role away first: `select ops.set_role('THEIR-USERNAME', 'curator', 'account taken over', 'sahor');` (`supabase/OPERATORS.md`, "Roles"). It refuses the last founder: ban and end the sessions as above, and change nothing else until you're sure who has the account.
+4. **Look at what it did:** the log of roles and takedowns (`supabase/OPERATORS.md`, "What's been done lately"), its pictures, labels and readings in the app, and Activity. Take down anything harmful (`supabase/OPERATORS.md`).
+5. **Give it back:** tell the person, by an address you know is theirs, then lift the ban and send them a password reset (Login → Get a link to choose a new one). If it has two-factor sign-in on and the app isn't theirs, turn it off (`supabase/OPERATORS.md`, "A lost phone"), and ask them to turn it on again with their own.
 
 ## Change a key
 After any change in Vercel: **redeploy production** (new settings reach only new deployments), then check its logs say nothing like `The API can't start`. Delete the old key only once the new one works.
