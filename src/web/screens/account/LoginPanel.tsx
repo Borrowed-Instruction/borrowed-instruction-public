@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from 'react'
 import { resetInput } from '../../../shared/auth'
 import { accountApi } from '../../api'
+import { contactAddresses } from '../../contact'
 import { Button, Field, LinkButton, SidePanel, TextInput } from '../../design-system'
 import styles from './account.module.css'
+import { CodeForm } from './CodeForm'
 import { problemWith } from './useAccount'
 
 type LoginPanelProps = {
@@ -12,12 +14,13 @@ type LoginPanelProps = {
   onSignedIn: () => void
 }
 
-type Mode = 'login' | 'forgot' | 'sent'
+/** code: the password was right, and the person has an authenticator app on. */
+type Mode = 'login' | 'code' | 'forgot' | 'sent'
 
 /** The API's own rule, so nothing it would refuse is sent. */
 const isEmail = (value: string) => resetInput.shape.email.safeParse(value.trim()).success
 
-/** Signing in, and asking for a link to choose a new password. In the alpha, accounts come only from invites, so
+/** Signing in (with a code too, for someone with an authenticator app), and asking for a link to choose a new password. In the alpha, accounts come only from invites, so
     there's no way to register here (decided 2026-11-28). Ported from the prototype's LoginPanel; the wording
     beyond the prototype's is a placeholder until Justin's. */
 export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
@@ -51,15 +54,21 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
     if (busy || !isEmail(email) || password === '') return
     setBusy(true)
     try {
-      await accountApi.signIn(email.trim(), password)
+      const answer = await accountApi.signIn(email.trim(), password)
       setPassword('')
       setError('')
-      onSignedIn()
+      if (answer.signedIn) onSignedIn()
+      else setMode('code')
     } catch (problem) {
       setError(problemWith(problem))
     } finally {
       setBusy(false)
     }
+  }
+
+  const giveCode = async (code: string) => {
+    await accountApi.code(code)
+    onSignedIn()
   }
 
   const askForLink = async (event: FormEvent) => {
@@ -102,7 +111,7 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
   )
 
   return (
-    <SidePanel title={mode === 'login' ? 'Login' : 'New password'} open={open} onClose={onClose}>
+    <SidePanel title={mode === 'login' || mode === 'code' ? 'Login' : 'New password'} open={open} onClose={onClose}>
       {mode === 'login' && (
         <>
           <p className={styles.intro}>
@@ -136,6 +145,17 @@ export function LoginPanel({ open, onClose, onSignedIn }: LoginPanelProps) {
             Forgot your password? <LinkButton onClick={() => switchTo('forgot')}>Get a link to choose a new one</LinkButton>
           </p>
           <p className={styles.foot}>No account yet? Accounts are by invitation for now.</p>
+        </>
+      )}
+
+      {mode === 'code' && (
+        <>
+          <p className={styles.intro}>Your password is right. Now give the code from your authenticator app.</p>
+          <CodeForm button="Continue" full onCode={giveCode} />
+          <p className={styles.foot}>Lost your phone? Write to {contactAddresses.hello}.</p>
+          <p className={styles.foot}>
+            <LinkButton onClick={() => switchTo('login')}>Back to Login</LinkButton>
+          </p>
         </>
       )}
 

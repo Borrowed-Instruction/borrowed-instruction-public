@@ -45,6 +45,16 @@
   color: var(--bi-ink);
 }
 
+/* The key for an authenticator app, to type or to copy whole. */
+.key {
+  font-family: var(--bi-font-sans);
+  font-size: var(--bi-size-body);
+  line-height: var(--bi-leading-body);
+  color: var(--bi-ink);
+  margin: var(--bi-space-10) 0 var(--bi-space-13);
+  user-select: all;
+}
+
 /* The account panel's parts: the username, the password, signing out. */
 .section + .section {
   border-top: var(--bi-border);

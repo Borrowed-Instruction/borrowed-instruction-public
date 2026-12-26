@@ -193,6 +193,7 @@
 --bi-size-label-add:38px;       /* the square + beside the label field */
 --bi-size-review-thumb:64px;    /* a picture in the Activity panel */
 --bi-size-activity-thumb:36px;  /* a picture in the history page's table */
+--bi-size-qr:180px;             /* the QR code for an authenticator app, in the Account panel */
 
 --bi-leading-wordmark:1.2;      /* @kind other */
 --bi-leading-snug:1.1;          /* @kind other */

@@ -2,9 +2,11 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { typedHandle } from '../../../shared/account'
 import { confirmInput } from '../../../shared/auth'
 import { accountApi, ApiError } from '../../api'
+import { contactAddresses } from '../../contact'
 import { Button, Field, TextInput } from '../../design-system'
 import styles from './ConfirmPage.module.css'
 import panel from '../account/account.module.css'
+import { CodeForm } from '../account/CodeForm'
 import { passwordProblem } from '../account/passwords'
 import { problemWith } from '../account/useAccount'
 
@@ -19,6 +21,8 @@ type Step =
   | { kind: 'ready'; signedInAs: string | null }
   /** The link has run out, or was used already. */
   | { kind: 'used' }
+  /** The link was right, and the person has an authenticator app on: its code comes before the password. */
+  | { kind: 'code' }
   /** Signed in from the link: now the password (and, from an invite, the username). */
   | { kind: 'choose'; handle: string }
   | { kind: 'done'; handle: string }
@@ -70,8 +74,9 @@ export function ConfirmPage() {
     if (link === null || busy) return
     setBusy(true)
     setError('')
+    let codeNeeded = false
     try {
-      await accountApi.confirm(link.tokenHash, link.type)
+      codeNeeded = !(await accountApi.confirm(link.tokenHash, link.type)).signedIn
     } catch (problem) {
       setBusy(false)
       if (problem instanceof ApiError && problem.status === 400) {
@@ -81,15 +86,30 @@ export function ConfirmPage() {
       }
       return
     }
+    if (codeNeeded) {
+      setBusy(false)
+      setStep({ kind: 'code' })
+      return
+    }
     try {
-      const me = await accountApi.me()
-      setHandle(me.handle)
-      setStep({ kind: 'choose', handle: me.handle })
+      await choose()
     } catch (problem) {
       setError(problemWith(problem))
     } finally {
       setBusy(false)
     }
+  }
+
+  /* Signed in: on to the password. */
+  const choose = async () => {
+    const me = await accountApi.me()
+    setHandle(me.handle)
+    setStep({ kind: 'choose', handle: me.handle })
+  }
+
+  const giveCode = async (code: string) => {
+    await accountApi.code(code)
+    await choose()
   }
 
   const finish = async (event: FormEvent) => {
@@ -178,6 +198,15 @@ export function ConfirmPage() {
             <a className={styles.next} href="/">
               Go to Borrowed Instruction
             </a>
+          </>
+        )}
+
+        {step.kind === 'code' && (
+          <>
+            <h1 className={styles.title}>Your code</h1>
+            <p className={panel.intro}>Your account has two-factor sign-in on. Give the code from your authenticator app to go on.</p>
+            <CodeForm button="Continue" full onCode={giveCode} />
+            <p className={panel.foot}>Lost your phone? Write to {contactAddresses.hello}.</p>
           </>
         )}
 
