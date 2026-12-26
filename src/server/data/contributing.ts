@@ -2,6 +2,9 @@
 // database's policies and functions decide: whose it is, what's visible, and every limit. These pass
 // values, read named fields, and say what happened; the routes turn that into answers.
 //
+// A moderator's or founder's policies let them read what's hidden, too, so every query here asks for
+// what's live by name, and the library looks the same to them as to everyone.
+//
 // The API changes likes and saves only by adding or deleting the person's own rows, and never locks
 // rows itself. Deleting goes through the database's own functions (delete_my_label,
 // delete_my_reading, undo_delete_my_reading, delete_my_picture), which give the same answer whether
@@ -102,7 +105,7 @@ export async function myPicture(tx: Transaction, picture: number): Promise<MyPic
     select rl.reading_id
     from public.reading_likes as rl
     join public.readings as r on r.id = rl.reading_id
-    where r.image_id = ${picture}::bigint and rl.user_id = (select auth.uid())
+    where r.image_id = ${picture}::bigint and r.status = 'live' and r.visibility = 'public' and rl.user_id = (select auth.uid())
     order by rl.reading_id
   `)
   const requestedRows = await tx.query<{ label_id: string }>(sql`
@@ -117,6 +120,7 @@ export async function myPicture(tx: Transaction, picture: number): Promise<MyPic
     from public.reports as f
     join public.readings as r on r.id = f.target_id
     where f.target_type = 'reading' and f.status = 'open' and r.image_id = ${picture}::bigint
+      and r.status = 'live' and r.visibility = 'public'
     order by f.target_id
   `)
   return {
@@ -147,14 +151,19 @@ async function labelInUse(tx: Transaction, label: number): Promise<LabelInUse | 
  * hidden or removed one), without saying why, as an upload passes one over.
  */
 async function labelFor(tx: Transaction, text: string): Promise<number | null> {
-  const [alias] = await tx.query<{ label_id: string }>(sql`select a.label_id from public.label_aliases as a where a.alias = ${text}`)
+  const [alias] = await tx.query<{ label_id: string }>(sql`
+    select a.label_id
+    from public.label_aliases as a
+    join public.labels as l on l.id = a.label_id
+    where a.alias = ${text} and l.status = 'live'
+  `)
   if (alias !== undefined) return num(alias.label_id)
   const [made] = await tx.query<{ id: string }>(
     sql`insert into public.labels (text) values (${text}) on conflict (text) do nothing returning id`,
   )
   if (made !== undefined) return num(made.id)
-  // Someone has it already: readable only while it's live.
-  const [live] = await tx.query<{ id: string }>(sql`select l.id from public.labels as l where l.text = ${text}`)
+  // Someone has it already. A moderator may read hidden labels too, so the query asks for a live one.
+  const [live] = await tx.query<{ id: string }>(sql`select l.id from public.labels as l where l.text = ${text} and l.status = 'live'`)
   return live === undefined ? null : num(live.id)
 }
 
@@ -264,7 +273,7 @@ async function likesOf(tx: Transaction, reading: number): Promise<number | null>
   const [row] = await tx.query<{ like_count: number }>(sql`
     select r.like_count from public.readings as r
     join public.visible_images as v on v.id = r.image_id
-    where r.id = ${reading}::bigint
+    where r.id = ${reading}::bigint and r.status = 'live' and r.visibility = 'public'
   `)
   return row === undefined ? null : num(row.like_count)
 }

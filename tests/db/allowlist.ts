@@ -155,7 +155,10 @@ export const functionGrants: readonly string[] = [
   'private.my_account() authenticated EXECUTE',
   'private.is_active_curator() authenticated EXECUTE',
   'private.is_moderator() authenticated EXECUTE',
-  'private.is_admin() authenticated EXECUTE',
+  'private.is_founder() authenticated EXECUTE',
+  // Counting a try at an authenticator code (pull request 28): the one thing a session that still owes
+  // its code may do.
+  'private.spend_code_try() authenticated EXECUTE',
   'private.draw_new_handle() authenticated EXECUTE',
   // Accounts (2026-11-28): typing your own username, and whether this session just came from an
   // invite or reset link, so it may set a password without the current one.
@@ -204,6 +207,9 @@ export const functionGrants: readonly string[] = [
 // narrow, and every function sets search_path = ''.
 export const ownerRightsFunctions: readonly string[] = [
   'private.current_session_ok()',
+  // Whether the session is live in Auth, before asking whether it owes a code. No app role may call it.
+  'private.session_is_live()',
+  'private.spend_code_try()',
   // Make BI's row when Supabase Auth makes an account, and mark it deleted when Auth deletes one
   // (triggers on auth.users).
   'private.create_user_row()',
@@ -211,7 +217,7 @@ export const ownerRightsFunctions: readonly string[] = [
   'private.my_account()',
   'private.is_active_curator()',
   'private.is_moderator()',
-  'private.is_admin()',
+  'private.is_founder()',
   'private.draw_new_handle()',
   // Accounts: typing your own username (it writes users and retired_handles, which no app role may
   // write), and reading Auth's record of how the caller's session was made.

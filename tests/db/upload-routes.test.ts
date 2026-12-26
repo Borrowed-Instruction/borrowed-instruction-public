@@ -5,7 +5,6 @@ import { randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../../src/server/app.js'
-import type { AuthService } from '../../src/server/auth/supabase-auth.js'
 import { accessCookie } from '../../src/server/auth/cookies.js'
 import { createDatabase, type Database } from '../../src/server/db/database.js'
 import { ProcessorFailed, type Inspected, type Made, type ProcessorClient, type Refused } from '../../src/server/processor.js'
@@ -21,7 +20,7 @@ import {
   type StartUploadAnswer,
   type UploadStatusAnswer,
 } from '../../src/shared/uploads.js'
-import { addPerson, closeBiAppLogin, connectAsOwner, openBiAppLogin, removePeople, removePictures, type TestPerson } from './helpers.js'
+import { addPerson, authKnowing, closeBiAppLogin, connectAsOwner, openBiAppLogin, removePeople, removePictures, type TestPerson } from './helpers.js'
 
 const origin = 'http://localhost:5173'
 
@@ -60,21 +59,7 @@ async function curator(): Promise<{ person: TestPerson; cookie: string }> {
 
 // Supabase Auth's token check, standing in: it knows the tokens above. The database still checks the
 // session exists, from Supabase Auth's own table.
-const auth: AuthService = {
-  forVisitor: () => ({
-    signInWithPassword: async () => null,
-    verifyEmailLink: async () => null,
-    refresh: async () => null,
-    verify: async (token) => {
-      const person = tokens.get(token)
-      return person === undefined ? null : { userId: person.userId, sessionId: person.sessionId }
-    },
-    signOut: async () => undefined,
-    requestPasswordReset: async () => undefined,
-    isPassword: async () => false,
-    setPassword: async () => 'refused',
-  }),
-}
+const auth = authKnowing(tokens)
 
 // Signing links, standing in: plain addresses that say what each was for.
 const links: UploadLinks = {

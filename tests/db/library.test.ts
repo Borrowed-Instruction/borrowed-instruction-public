@@ -12,10 +12,12 @@ import {
   closeBiAppLogin,
   connectAsOwner,
   errorCodeOf,
+  giveCode,
   openBiAppLogin,
   permissionDenied,
   removePeople,
   removePictures,
+  setRole,
   type PictureOptions,
   type TestPerson,
 } from './helpers.js'
@@ -48,17 +50,17 @@ afterAll(async () => {
 })
 
 // Someone, with the role and status given.
-async function person(changes: { role?: string; status?: string; twoFactor?: boolean } = {}): Promise<TestPerson> {
+async function person(changes: { role?: 'moderator' | 'founder'; status?: string; twoFactor?: boolean } = {}): Promise<TestPerson> {
   const made = await addPerson(owner)
   people.push(made)
-  if (changes.role !== undefined) await owner.query('update public.users set role = $2 where id = $1', [made.userId, changes.role])
+  if (changes.role !== undefined) await setRole(owner, made, changes.role)
   if (changes.status !== undefined) {
     await owner.query(
       `update public.users set status = $2, deleted_at = case when $2 = 'deleted' then now() end where id = $1`,
       [made.userId, changes.status],
     )
   }
-  if (changes.twoFactor) await owner.query(`update auth.sessions set aal = 'aal2' where id = $1`, [made.sessionId])
+  if (changes.twoFactor) await giveCode(owner, made)
   return made
 }
 

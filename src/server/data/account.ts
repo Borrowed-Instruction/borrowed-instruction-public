@@ -10,11 +10,31 @@ export const tooManyDraws = 'BI429'
 /** SQLSTATE the database uses for "that username is taken, given up or kept back": one answer for all three. */
 export const handleNotAvailable = 'BI409'
 
-/** The caller's username, role and status, or null if the database doesn't know a live session. */
+/** SQLSTATE the database uses for "too many codes today". */
+export const tooManyCodes = 'BI429'
+
+/**
+ * The caller's username, role and status, whether they have two-factor sign-in, and whether their role
+ * can be used now. Null if the database doesn't know a live session, or it still owes a code.
+ */
 export async function myAccount(tx: Transaction): Promise<Account | null> {
-  const [row] = await tx.query(sql`select handle, role, status from private.my_account()`)
+  const [row] = await tx.query(sql`select handle, role, status, two_factor, role_ready from private.my_account()`)
   if (row === undefined) return null
-  return accountSchema.parse({ handle: row.handle, role: row.role, status: row.status })
+  return accountSchema.parse({
+    handle: row.handle,
+    role: row.role,
+    status: row.status,
+    twoFactor: row.two_factor,
+    roleReady: row.role_ready,
+  })
+}
+
+/**
+ * Counts one try at a code from an authenticator app, before Supabase Auth is asked about it. The one
+ * thing a session that still owes its code may do in the database. Throws past the day's limit.
+ */
+export async function countCodeTry(tx: Transaction): Promise<void> {
+  await tx.query(sql`select private.spend_code_try()`)
 }
 
 /** Draws a new random username for the caller and retires the old one. */
