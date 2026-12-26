@@ -382,6 +382,13 @@ describe('GET /api/home', () => {
     // This file's newest picture is the newest of all.
     expect(body.pictures[0]?.id).toBe(Number(p6))
     expect(body.pictures.length).toBeLessThanOrEqual(30)
+    // Each with its labels in use, for the picture game: the same ones an opened picture shows, and no more.
+    const { body: labels } = await get<LabelsAnswer>('/api/labels')
+    const listed = new Set(labels.labels.map((label) => label.text))
+    for (const picture of body.pictures) expect(picture.labels.every((text) => listed.has(text))).toBe(true)
+    const [first] = body.pictures.filter((picture) => picture.labels.length > 0)
+    const opened = await get<PictureAnswer>(`/api/images/${first?.id}`)
+    expect(first?.labels).toEqual(opened.body.labels.map((label) => label.text))
     // Most Readings counts different people, the uploader left out: picture 3 has two.
     expect(body.mostReadings.find((rank) => rank.pictures[0]?.id === 3)).toMatchObject({ n: 2 })
     expect(body.mostReadings.find((rank) => rank.pictures[0]?.id === 3)?.pictures[0]?.labels).toEqual([
@@ -394,6 +401,20 @@ describe('GET /api/home', () => {
     expect(body.mostImages.every((rank) => rank.label.open && rank.pictures.length <= 12)).toBe(true)
     expect(body.mostImages.find((rank) => rank.label.text === 'masculinity')?.pictures.length).toBe(10)
     expect(body.articles.length).toBeLessThanOrEqual(4)
+  })
+
+  it('leaves a hidden picture and a label hidden on a picture out of the newest', async () => {
+    const newest = async (id: string) => (await get<HomeAnswer>('/api/home')).body.pictures.find((picture) => picture.id === Number(id))
+    expect((await newest(p1))?.labels).toContain(waiting)
+    await owner.query(`update public.image_labels set status = 'hidden' where image_id = $1 and label_id = $2`, [p1, ids.w])
+    await setPicture(p6, 'hidden')
+    try {
+      expect((await newest(p1))?.labels).not.toContain(waiting)
+      expect(await newest(p6)).toBeUndefined()
+    } finally {
+      await owner.query(`update public.image_labels set status = 'live' where image_id = $1 and label_id = $2`, [p1, ids.w])
+      await setPicture(p6, 'live')
+    }
   })
 })
 

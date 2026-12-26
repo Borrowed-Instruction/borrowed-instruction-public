@@ -27,6 +27,7 @@ export const PRIVACY: { lead: string[]; sections: GuideSection[] } = {
           paras: [
             'The pictures, labels and readings you add are public, under your username. Likes are shown only as counts. Your saves, your flags and your requests to remove a label are seen only by you and by the people who run BI.',
             'Anyone signed in can change a picture’s title, creator, year, location and link. BI keeps each change, with what was there before and after, and shows it with your username to people who are signed in.',
+            'While you’re signed in, BI keeps a note of which pictures it drew for you, for Reading Mode and the home page, for about an hour.',
           ],
         },
         {

@@ -5,6 +5,7 @@
 import type { DrawAnswer } from '../../../shared/reading-mode'
 import { ApiError } from '../../api'
 import { toDrawn, type DrawnImage } from '../../library'
+import type { DrawnPair } from './drawn-pair'
 import { inWords } from '../focus/contributing'
 
 /** The calls the steps make: readingModeApi, or stand-ins in tests. */
@@ -17,6 +18,8 @@ export type DrawState = {
   readonly status: 'loading' | 'ready' | 'empty' | 'failed'
   /** The two pictures, left and right, once drawn. */
   readonly pictures: readonly DrawnImage[]
+  /** When they were asked for: for an hour after, what's written on them counts as a pair. */
+  readonly at: number
   /** The field had too few pictures, so these came from the whole library. */
   readonly fromLibrary: boolean
   /** A draw is on its way: Skip waits. */
@@ -27,7 +30,7 @@ export type DrawState = {
 
 /** One visit to Reading Mode: its draws, from `labels` (the field's, by id; none for the whole library). */
 export class ReadingDraws {
-  private current: DrawState = { status: 'loading', pictures: [], fromLibrary: false, busy: true, problem: null }
+  private current: DrawState = { status: 'loading', pictures: [], at: 0, fromLibrary: false, busy: true, problem: null }
   private readonly listeners = new Set<() => void>()
   /** Counts each load and close, so an answer to an earlier one is dropped (React runs effects twice in development). */
   private run = 0
@@ -35,9 +38,12 @@ export class ReadingDraws {
   private readonly calls: DrawCalls
   private readonly labels: readonly number[]
 
-  constructor(calls: DrawCalls, labels: readonly number[]) {
+  private readonly now: () => number
+
+  constructor(calls: DrawCalls, labels: readonly number[], now: () => number = Date.now) {
     this.calls = calls
     this.labels = labels
+    this.now = now
   }
 
   get state(): DrawState {
@@ -59,16 +65,24 @@ export class ReadingDraws {
     this.run += 1
   }
 
+  /** Goes on with a pair already drawn for this person (Home's background), with no new draw; or draws two. */
+  async open(pair: DrawnPair | null): Promise<void> {
+    if (pair === null) return this.start()
+    this.run += 1
+    this.set({ status: 'ready', pictures: pair.pictures, at: pair.at, fromLibrary: false, busy: false, problem: null })
+  }
+
   /** Draws two pictures. */
   async start(): Promise<void> {
     const run = ++this.run
+    const at = this.now()
     this.set({ busy: true })
     try {
       const answer = await this.calls.draw(this.labels, null)
       if (run !== this.run) return
       const pictures = toDrawn(answer)
       if (pictures.length < 2) this.set({ status: 'empty', pictures: [], busy: false, problem: null })
-      else this.set({ status: 'ready', pictures, fromLibrary: answer.fromLibrary, busy: false, problem: null })
+      else this.set({ status: 'ready', pictures, at, fromLibrary: answer.fromLibrary, busy: false, problem: null })
     } catch (error) {
       if (run !== this.run) return
       this.set({ status: this.current.status === 'ready' ? 'ready' : 'failed', busy: false, problem: inWords(error) })
@@ -83,6 +97,7 @@ export class ReadingDraws {
     const kept = this.current.pictures[side === 0 ? 1 : 0]
     if (this.current.busy || this.current.status !== 'ready' || kept === undefined) return
     const run = this.run
+    const at = this.now()
     this.set({ busy: true })
     let answer: DrawAnswer
     try {
@@ -103,6 +118,6 @@ export class ReadingDraws {
       return
     }
     const pictures = side === 0 ? [fresh, stays] : [stays, fresh]
-    this.set({ pictures, fromLibrary: answer.fromLibrary, busy: false, problem: null })
+    this.set({ pictures, at, fromLibrary: answer.fromLibrary, busy: false, problem: null })
   }
 }

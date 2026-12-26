@@ -9,7 +9,7 @@ export type ImageRank = { images: HomeImage[]; n: number }
 export type LabelRank = { label: LabelInUse; images: HomeImage[] }
 
 export type HomeData = {
-  /** The newest pictures: for the "images" in the prose, the loader and Reading Mode. */
+  /** The newest pictures: for the background, the picture game and the loader. */
   images: HomeImage[]
   /** Every label in use, A→Z, open or waiting. */
   labelsInUse: LabelInUse[]

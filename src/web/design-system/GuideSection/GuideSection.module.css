@@ -21,7 +21,7 @@
   font-family: var(--bi-font-sans);
   font-weight: var(--bi-weight-medium);
   letter-spacing: var(--bi-track-sans);
-  font-size: var(--bi-size-prose);
+  font-size: var(--bi-size-home-prose);
   line-height: var(--bi-leading-wordmark);
   color: var(--bi-ink);
   margin: 0;
@@ -54,7 +54,7 @@
 .prose {
   font-family: var(--bi-font-serif);
   letter-spacing: var(--bi-track-serif);
-  font-size: var(--bi-size-prose);
+  font-size: var(--bi-size-home-prose);
   color: var(--bi-ink);
   line-height: var(--bi-leading-prose);
   margin: 0 0 var(--bi-space-prose);

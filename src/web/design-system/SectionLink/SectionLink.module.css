@@ -2,7 +2,7 @@
   font-family: var(--bi-font-sans);
   font-weight: var(--bi-weight-medium);
   letter-spacing: var(--bi-track-sans);
-  font-size: var(--bi-size-display);
+  font-size: var(--bi-size-index);
   line-height: var(--bi-leading-display);
   text-align: left;
   background: none;
@@ -36,10 +36,4 @@
 
 .active .rule {
   opacity: 1;
-}
-
-@media (max-width: 1100px) {
-  .link {
-    font-size: var(--bi-size-display-sm);
-  }
 }

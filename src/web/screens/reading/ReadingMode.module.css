@@ -2,16 +2,67 @@
   position: absolute;
   inset: 0;
   z-index: 90;
-  background: var(--bi-ink);
   display: flex;
+  transition: opacity var(--bi-dur-reading-page) ease;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--bi-ink);
+  transition: background var(--bi-dur-reading-black) ease var(--bi-delay-reading-black);
+}
+
+/* The buttons, the boxes and the line between the halves: last in, first out. */
+.late {
+  transition: opacity var(--bi-dur-reading-buttons) ease var(--bi-delay-reading-black);
+}
+
+/* Opening starts from here: nothing, then the pictures as faint as they are behind Home. */
+@starting-style {
+  .reading,
+  .late {
+    opacity: 0;
+  }
+
+  .veil {
+    background: var(--bi-paper);
+  }
+
+  .picture {
+    opacity: var(--bi-backdrop-opacity);
+  }
+}
+
+.leaving {
+  opacity: 0;
+  transition-delay: var(--bi-delay-reading-leave);
+}
+
+.leaving .veil {
+  background: var(--bi-paper);
+  transition-delay: 0s;
+}
+
+.leaving .late {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--bi-dur-state) ease;
+}
+
+.leaving .picture {
+  opacity: var(--bi-backdrop-opacity);
+  transition-delay: var(--bi-delay-reading-dim);
 }
 
 .divider {
+  position: relative;
   flex: 0 0 1px;
   background: var(--bi-ink);
 }
 
 .tooFew {
+  position: relative;
   margin: auto;
   font-family: var(--bi-font-serif);
   letter-spacing: var(--bi-track-serif);
@@ -24,7 +75,6 @@
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
-  background: var(--bi-ink);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -44,6 +94,7 @@
   object-fit: cover;
   display: block;
   max-width: none;
+  transition: opacity var(--bi-dur-reading-pictures) var(--bi-ease-close) var(--bi-dur-reading-page);
 }
 
 .placed {
@@ -271,4 +322,14 @@
   padding: 0;
   font-size: var(--bi-size-menu);
   text-transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading,
+  .veil,
+  .late,
+  .picture,
+  .leaving .late {
+    transition: none;
+  }
 }

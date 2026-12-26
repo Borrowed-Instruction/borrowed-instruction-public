@@ -206,6 +206,6 @@ export type HomeAnswer = {
   readonly mostImages: LabelRank[]
   /** The newest articles. */
   readonly articles: ArticleCard[]
-  /** The newest pictures: for the "images" in Home's prose, and the loader. */
-  readonly pictures: Picture[]
+  /** The newest pictures, with their labels in use: for Home's background, its picture game, and the loader. */
+  readonly pictures: LabelledPicture[]
 }
